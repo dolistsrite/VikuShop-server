@@ -1777,6 +1777,37 @@ func (err ErrTaskRelationHierarchyTooLarge) HTTPError() web.HTTPError {
 	}
 }
 
+// ErrTaskRelationTooDeep represents an error where a subtask or parent task relation would exceed service.maxsubtaskdepth.
+type ErrTaskRelationTooDeep struct {
+	Kind        RelationKind
+	TaskID      int64
+	OtherTaskID int64
+	MaxDepth    int
+}
+
+// IsErrTaskRelationTooDeep checks if an error is ErrTaskRelationTooDeep.
+func IsErrTaskRelationTooDeep(err error) bool {
+	var e ErrTaskRelationTooDeep
+	return errors.As(err, &e)
+}
+
+func (err ErrTaskRelationTooDeep) Error() string {
+	return fmt.Sprintf("Task relation exceeds the maximum subtask depth [TaskID: %v, OtherTaskID: %v, Kind: %v, MaxDepth: %v]", err.TaskID, err.OtherTaskID, err.Kind, err.MaxDepth)
+}
+
+// ErrCodeTaskRelationTooDeep holds the unique world-error code of this error
+const ErrCodeTaskRelationTooDeep = 4046
+
+// HTTPError holds the http error description
+func (err ErrTaskRelationTooDeep) HTTPError() web.HTTPError {
+	return web.HTTPError{
+		HTTPCode:   http.StatusBadRequest,
+		Code:       ErrCodeTaskRelationTooDeep,
+		Message:    fmt.Sprintf("Subtasks can only be nested %d level(s) deep.", err.MaxDepth),
+		I18nParams: map[string]string{"max": strconv.Itoa(err.MaxDepth)},
+	}
+}
+
 // ErrInvalidFilterExpression represents an error where the task filter expression was invalid
 type ErrInvalidFilterExpression struct {
 	Expression      string

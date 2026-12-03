@@ -18,8 +18,10 @@ package models
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/log"
@@ -195,6 +197,74 @@ func checkTaskRelationCycle(s *xorm.Session, relation *TaskRelation, otherTaskID
 	return nil
 }
 
+// taskHierarchyLevels counts how many levels of kind relations lead away from taskID, but stops once it exceeds limit.
+func taskHierarchyLevels(s *xorm.Session, taskID int64, kind RelationKind, limit int) (int, error) {
+	frontier := []int64{taskID}
+	levels := 0
+	for levels <= limit {
+		related := []int64{}
+		err := s.Table("task_relations").
+			Where(builder.And(
+				builder.In("task_id", frontier),
+				builder.Eq{"relation_kind": kind},
+			)).
+			Cols("other_task_id").
+			Find(&related)
+		if err != nil {
+			return 0, fmt.Errorf("could not load task relations for depth check: %w", err)
+		}
+		if len(related) == 0 {
+			return levels, nil
+		}
+		levels++
+
+		seen := make(map[int64]bool, len(related))
+		frontier = frontier[:0]
+		for _, id := range related {
+			if !seen[id] {
+				seen[id] = true
+				frontier = append(frontier, id)
+			}
+		}
+	}
+	return levels, nil
+}
+
+// checkTaskRelationDepth rejects a subtask/parenttask relation whose longest resulting chain exceeds service.maxsubtaskdepth.
+func checkTaskRelationDepth(s *xorm.Session, rel *TaskRelation) error {
+	maxDepth := config.ServiceMaxSubtaskDepth.GetInt()
+	if maxDepth <= 0 {
+		return nil
+	}
+	parentID, childID, isHierarchy := rel.hierarchyEdge()
+	if !isHierarchy {
+		return nil
+	}
+
+	tooDeep := ErrTaskRelationTooDeep{
+		Kind:        rel.RelationKind,
+		TaskID:      rel.TaskID,
+		OtherTaskID: rel.OtherTaskID,
+		MaxDepth:    maxDepth,
+	}
+
+	above, err := taskHierarchyLevels(s, parentID, RelationKindParenttask, maxDepth)
+	if err != nil {
+		return err
+	}
+	if above+1 > maxDepth {
+		return tooDeep
+	}
+	below, err := taskHierarchyLevels(s, childID, RelationKindSubtask, maxDepth-above-1)
+	if err != nil {
+		return err
+	}
+	if above+1+below > maxDepth {
+		return tooDeep
+	}
+	return nil
+}
+
 // Create creates a new task relation
 // @Summary Create a new relation between two tasks
 // @Description Creates a new relation between two tasks. The user needs to have update permissions on the base task and at least read permissions on the other task. Both tasks do not need to be on the same project. Take a look at the docs for available task relation kinds.
@@ -248,7 +318,7 @@ func (rel *TaskRelation) lockTasks(s *xorm.Session, a web.Auth) error {
 	return nil
 }
 
-func (rel *TaskRelation) create(s *xorm.Session, a web.Auth, checkCycle bool) error {
+func (rel *TaskRelation) create(s *xorm.Session, a web.Auth, checkHierarchy bool) error {
 	// Check if both tasks are the same
 	if rel.TaskID == rel.OtherTaskID {
 		return ErrRelationTasksCannotBeTheSame{
@@ -289,8 +359,12 @@ func (rel *TaskRelation) create(s *xorm.Session, a web.Auth, checkCycle bool) er
 	}
 
 	// If we're creating a subtask relation, check if we're about to create a cycle
-	if checkCycle && (rel.RelationKind == RelationKindSubtask || rel.RelationKind == RelationKindParenttask) {
+	if checkHierarchy && (rel.RelationKind == RelationKindSubtask || rel.RelationKind == RelationKindParenttask) {
 		err = checkTaskRelationCycle(s, rel, rel.OtherTaskID, nil, nil)
+		if err != nil {
+			return err
+		}
+		err = checkTaskRelationDepth(s, rel)
 		if err != nil {
 			return err
 		}
@@ -352,6 +426,9 @@ func CreateTaskRelationsForImport(s *xorm.Session, tasks []*Task, a web.Auth) er
 	}
 
 	if err := checkImportedTaskRelationCycles(relations); err != nil {
+		return err
+	}
+	if err := checkImportedTaskRelationDepth(relations); err != nil {
 		return err
 	}
 
@@ -421,6 +498,49 @@ func checkImportedTaskRelationCycles(relations []*TaskRelation) error {
 				TaskID:      rel.TaskID,
 				OtherTaskID: rel.OtherTaskID,
 				Kind:        rel.RelationKind,
+			}
+		}
+	}
+	return nil
+}
+
+// checkImportedTaskRelationDepth applies service.maxsubtaskdepth to an import batch.
+// It runs after the cycle check, so the hierarchy is acyclic, and only sees the batch because imported tasks are new.
+func checkImportedTaskRelationDepth(relations []*TaskRelation) error {
+	maxDepth := config.ServiceMaxSubtaskDepth.GetInt()
+	if maxDepth <= 0 {
+		return nil
+	}
+
+	parents := make(map[int64][]int64)
+	for _, rel := range relations {
+		parent, child, isHierarchy := rel.hierarchyEdge()
+		if isHierarchy && parent != child && !slices.Contains(parents[child], parent) {
+			parents[child] = append(parents[child], parent)
+		}
+	}
+
+	depth := make(map[int64]int)
+	var depthOf func(id int64) int
+	depthOf = func(id int64) int {
+		if d, ok := depth[id]; ok {
+			return d
+		}
+		d := 0
+		for _, parent := range parents[id] {
+			d = max(d, depthOf(parent)+1)
+		}
+		depth[id] = d
+		return d
+	}
+
+	for _, rel := range relations {
+		if _, child, isHierarchy := rel.hierarchyEdge(); isHierarchy && depthOf(child) > maxDepth {
+			return ErrTaskRelationTooDeep{
+				Kind:        rel.RelationKind,
+				TaskID:      rel.TaskID,
+				OtherTaskID: rel.OtherTaskID,
+				MaxDepth:    maxDepth,
 			}
 		}
 	}

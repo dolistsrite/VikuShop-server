@@ -21,6 +21,7 @@ import (
 	"net/http"
 	"testing"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/models"
 
@@ -90,6 +91,26 @@ func TestTaskRelationV2(t *testing.T) {
 				`{"other_task_id":1,"relation_kind":"subtask"}`, token, "")
 			require.Equal(t, http.StatusConflict, rec.Code, "body: %s", rec.Body.String())
 			assert.Contains(t, rec.Body.String(), fmt.Sprintf(`"code":%d`, models.ErrCodeTaskRelationCycle))
+		})
+
+		t.Run("subtask of a subtask is rejected with max subtask depth 1", func(t *testing.T) {
+			e, err := setupTestEnv()
+			require.NoError(t, err)
+			previous := config.ServiceMaxSubtaskDepth.GetInt()
+			config.ServiceMaxSubtaskDepth.Set(1)
+			t.Cleanup(func() { config.ServiceMaxSubtaskDepth.Set(previous) })
+			token := humaTokenFor(t, &testuser1)
+
+			// task 29 is already a subtask of task 1 (fixture).
+			rec := humaRequest(t, e, http.MethodPost, "/api/v2/tasks/29/relations",
+				`{"other_task_id":2,"relation_kind":"subtask"}`, token, "")
+			require.Equal(t, http.StatusBadRequest, rec.Code, "body: %s", rec.Body.String())
+			assert.Contains(t, rec.Body.String(), fmt.Sprintf(`"code":%d`, models.ErrCodeTaskRelationTooDeep))
+			assert.Contains(t, rec.Body.String(), `"max":"1"`)
+			db.AssertMissing(t, "task_relations", map[string]interface{}{
+				"task_id":       29,
+				"other_task_id": 2,
+			})
 		})
 
 		t.Run("same task is rejected", func(t *testing.T) {

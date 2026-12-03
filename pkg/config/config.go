@@ -57,6 +57,7 @@ const (
 	ServiceEnableCaldav                   Key = `service.enablecaldav`
 	ServiceRootpath                       Key = `service.rootpath`
 	ServiceMaxItemsPerPage                Key = `service.maxitemsperpage`
+	ServiceMaxSubtaskDepth                Key = `service.maxsubtaskdepth`
 	ServiceDemoMode                       Key = `service.demomode`
 	ServiceMotd                           Key = `service.motd`
 	ServiceEnableLinkSharing              Key = `service.enablelinksharing`
@@ -396,6 +397,7 @@ func initDefaultConfig() {
 
 	ServiceRootpath.setDefault(getRootpathLocation())
 	ServiceMaxItemsPerPage.setDefault(50)
+	ServiceMaxSubtaskDepth.setDefault(0)
 	ServiceMotd.setDefault("")
 	ServiceEnableLinkSharing.setDefault(true)
 	ServiceEnableRegistration.setDefault(true)
