@@ -1,0 +1,93 @@
+// Vikunja is a to-do list application to facilitate your life.
+// Copyright 2018-present Vikunja and contributors. All rights reserved.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+package models
+
+import (
+	"code.vikunja.io/api/pkg/config"
+	"code.vikunja.io/api/pkg/web"
+
+	"xorm.io/builder"
+	"xorm.io/xorm"
+)
+
+// autoCompleteParentTasks marks the parent task(s) of a just-completed subtask as done if
+// service.autodoneparenttask is enabled and every subtask of that parent is done.
+//
+// It is a no-op for tasks that were not just completed. Reopening a subtask never reopens
+// the parent; if that should ever change, this is the only place to extend.
+//
+// A parent is left untouched, without an error, if
+//   - the doer has no write access to its project,
+//   - it is already done, or
+//   - it is a repeating task (completing it would reschedule it, which must be an explicit user action).
+//
+// Completing the parent goes through updateSingleTask, so done_at, buckets, the task updated
+// event (and with it webhooks) behave exactly like a manual update, and the check cascades to
+// the next level up.
+func autoCompleteParentTasks(s *xorm.Session, a web.Auth, subtask *Task, wasDone bool) error {
+	if !config.ServiceAutoDoneParentTask.GetBool() || wasDone || !subtask.Done {
+		return nil
+	}
+
+	relations := []*TaskRelation{}
+	err := s.Where("task_id = ? AND relation_kind = ?", subtask.ID, RelationKindParenttask).Find(&relations)
+	if err != nil {
+		return err
+	}
+
+	for _, rel := range relations {
+		if err := autoCompleteParentTask(s, a, rel.OtherTaskID); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func autoCompleteParentTask(s *xorm.Session, a web.Auth, parentID int64) error {
+	parent, err := GetTaskSimple(s, &Task{ID: parentID})
+	if err != nil {
+		if IsErrTaskDoesNotExist(err) {
+			return nil
+		}
+		return err
+	}
+	if parent.Done || parent.isRepeating() {
+		return nil
+	}
+
+	open, err := s.Table("task_relations").
+		Join("INNER", "tasks", "tasks.id = task_relations.other_task_id").
+		Where(builder.Eq{"task_relations.task_id": parentID, "task_relations.relation_kind": RelationKindSubtask, "tasks.done": false}).
+		And(taskNotDeletedCond("tasks")).
+		Exist()
+	if err != nil {
+		return err
+	}
+	if open {
+		return nil
+	}
+
+	can, err := (&Project{ID: parent.ProjectID}).CanWrite(s, a)
+	if err != nil {
+		return err
+	}
+	if !can {
+		return nil
+	}
+
+	return (&Task{ID: parent.ID, Done: true}).updateSingleTask(s, a, []string{"done"})
+}
