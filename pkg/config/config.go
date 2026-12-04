@@ -60,6 +60,7 @@ const (
 	ServiceDemoMode                       Key = `service.demomode`
 	ServiceMotd                           Key = `service.motd`
 	ServiceEnableLinkSharing              Key = `service.enablelinksharing`
+	ServiceAutoDoneParentTask             Key = `service.autodoneparenttask`
 	ServiceEnableRegistration             Key = `service.enableregistration`
 	ServiceEnableTaskAttachments          Key = `service.enabletaskattachments`
 	ServiceTimeZone                       Key = `service.timezone`
@@ -398,6 +399,7 @@ func initDefaultConfig() {
 	ServiceMaxItemsPerPage.setDefault(50)
 	ServiceMotd.setDefault("")
 	ServiceEnableLinkSharing.setDefault(true)
+	ServiceAutoDoneParentTask.setDefault(false)
 	ServiceEnableRegistration.setDefault(true)
 	ServiceEnableTaskAttachments.setDefault(true)
 	ServiceTimeZone.setDefault("GMT")
