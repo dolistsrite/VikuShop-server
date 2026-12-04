@@ -1,0 +1,222 @@
+// Vikunja is a to-do list application to facilitate your life.
+// Copyright 2018-present Vikunja and contributors. All rights reserved.
+//
+// This program is free software: you can redistribute it and/or modify
+// it under the terms of the GNU Affero General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// This program is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU Affero General Public License for more details.
+//
+// You should have received a copy of the GNU Affero General Public License
+// along with this program.  If not, see <https://www.gnu.org/licenses/>.
+
+package models
+
+import (
+	"testing"
+	"time"
+
+	"code.vikunja.io/api/pkg/config"
+	"code.vikunja.io/api/pkg/db"
+	"code.vikunja.io/api/pkg/user"
+
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
+	"xorm.io/xorm"
+)
+
+func insertTestTask(t *testing.T, s *xorm.Session, projectID, index int64, done bool, repeatAfter int64) *Task {
+	t.Helper()
+	task := &Task{Title: "auto done test", ProjectID: projectID, Index: index, CreatedByID: 1, RepeatAfter: repeatAfter}
+	_, err := s.Insert(task)
+	require.NoError(t, err)
+	if done {
+		_, err = s.ID(task.ID).Cols("done").Update(&Task{Done: true})
+		require.NoError(t, err)
+	}
+	return task
+}
+
+func linkTestSubtask(t *testing.T, s *xorm.Session, parentID, childID int64) {
+	t.Helper()
+	_, err := s.Insert(
+		&TaskRelation{TaskID: parentID, OtherTaskID: childID, RelationKind: RelationKindSubtask, CreatedByID: 1},
+		&TaskRelation{TaskID: childID, OtherTaskID: parentID, RelationKind: RelationKindParenttask, CreatedByID: 1},
+	)
+	require.NoError(t, err)
+}
+
+func isTestTaskDone(t *testing.T, s *xorm.Session, id int64) bool {
+	t.Helper()
+	task := &Task{}
+	has, err := s.ID(id).Get(task)
+	require.NoError(t, err)
+	require.True(t, has)
+	return task.Done
+}
+
+func completeTestSubtask(t *testing.T, s *xorm.Session, u *user.User, child *Task) {
+	t.Helper()
+	require.NoError(t, (&Task{ID: child.ID, Done: true}).updateSingleTask(s, u, []string{"done"}))
+}
+
+func TestAutoDoneParentTask(t *testing.T) {
+	u := &user.User{ID: 1}
+	config.ServiceAutoDoneParentTask.Set(true)
+	t.Cleanup(func() { config.ServiceAutoDoneParentTask.Set(false) })
+
+	t.Run("all subtasks done completes parent", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		parent := insertTestTask(t, s, 1, 901, false, 0)
+		first := insertTestTask(t, s, 1, 902, true, 0)
+		last := insertTestTask(t, s, 1, 903, false, 0)
+		linkTestSubtask(t, s, parent.ID, first.ID)
+		linkTestSubtask(t, s, parent.ID, last.ID)
+
+		completeTestSubtask(t, s, u, last)
+
+		assert.True(t, isTestTaskDone(t, s, parent.ID))
+		stored := &Task{}
+		_, err := s.ID(parent.ID).Get(stored)
+		require.NoError(t, err)
+		assert.False(t, stored.DoneAt.IsZero())
+	})
+
+	t.Run("open subtask keeps parent open", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		parent := insertTestTask(t, s, 1, 901, false, 0)
+		first := insertTestTask(t, s, 1, 902, false, 0)
+		last := insertTestTask(t, s, 1, 903, false, 0)
+		linkTestSubtask(t, s, parent.ID, first.ID)
+		linkTestSubtask(t, s, parent.ID, last.ID)
+
+		completeTestSubtask(t, s, u, last)
+
+		assert.False(t, isTestTaskDone(t, s, parent.ID))
+	})
+
+	t.Run("cascades one level further up", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		grandparent := insertTestTask(t, s, 1, 901, false, 0)
+		parent := insertTestTask(t, s, 1, 902, false, 0)
+		child := insertTestTask(t, s, 1, 903, false, 0)
+		linkTestSubtask(t, s, grandparent.ID, parent.ID)
+		linkTestSubtask(t, s, parent.ID, child.ID)
+
+		completeTestSubtask(t, s, u, child)
+
+		assert.True(t, isTestTaskDone(t, s, parent.ID))
+		assert.True(t, isTestTaskDone(t, s, grandparent.ID))
+	})
+
+	t.Run("reopening a subtask keeps parent done", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		parent := insertTestTask(t, s, 1, 901, true, 0)
+		child := insertTestTask(t, s, 1, 902, true, 0)
+		linkTestSubtask(t, s, parent.ID, child.ID)
+
+		require.NoError(t, (&Task{ID: child.ID, Done: false}).updateSingleTask(s, u, []string{"done"}))
+
+		assert.False(t, isTestTaskDone(t, s, child.ID))
+		assert.True(t, isTestTaskDone(t, s, parent.ID))
+	})
+
+	t.Run("soft-deleted open subtask is ignored", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		parent := insertTestTask(t, s, 1, 901, false, 0)
+		trashed := insertTestTask(t, s, 1, 902, false, 0)
+		last := insertTestTask(t, s, 1, 903, false, 0)
+		linkTestSubtask(t, s, parent.ID, trashed.ID)
+		linkTestSubtask(t, s, parent.ID, last.ID)
+		_, err := s.Exec("UPDATE tasks SET deleted_at = ? WHERE id = ?", time.Now(), trashed.ID)
+		require.NoError(t, err)
+
+		completeTestSubtask(t, s, u, last)
+
+		assert.True(t, isTestTaskDone(t, s, parent.ID))
+	})
+
+	t.Run("option off does nothing", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		config.ServiceAutoDoneParentTask.Set(false)
+		t.Cleanup(func() { config.ServiceAutoDoneParentTask.Set(true) })
+		s := db.NewSession()
+		defer s.Close()
+
+		parent := insertTestTask(t, s, 1, 901, false, 0)
+		child := insertTestTask(t, s, 1, 902, false, 0)
+		linkTestSubtask(t, s, parent.ID, child.ID)
+
+		completeTestSubtask(t, s, u, child)
+
+		assert.True(t, isTestTaskDone(t, s, child.ID))
+		assert.False(t, isTestTaskDone(t, s, parent.ID))
+	})
+
+	t.Run("no write access to parent does nothing", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		// User 1 only has read access to project 9, but owns project 1.
+		parent := insertTestTask(t, s, 9, 901, false, 0)
+		child := insertTestTask(t, s, 1, 902, false, 0)
+		linkTestSubtask(t, s, parent.ID, child.ID)
+
+		completeTestSubtask(t, s, u, child)
+
+		assert.True(t, isTestTaskDone(t, s, child.ID))
+		assert.False(t, isTestTaskDone(t, s, parent.ID))
+	})
+
+	t.Run("repeating parent is not completed", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		parent := insertTestTask(t, s, 1, 901, false, 3600)
+		child := insertTestTask(t, s, 1, 902, false, 0)
+		linkTestSubtask(t, s, parent.ID, child.ID)
+
+		completeTestSubtask(t, s, u, child)
+
+		assert.True(t, isTestTaskDone(t, s, child.ID))
+		assert.False(t, isTestTaskDone(t, s, parent.ID))
+	})
+
+	t.Run("bulk update completes parent once all subtasks are done", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		parent := insertTestTask(t, s, 1, 901, false, 0)
+		first := insertTestTask(t, s, 1, 902, false, 0)
+		second := insertTestTask(t, s, 1, 903, false, 0)
+		linkTestSubtask(t, s, parent.ID, first.ID)
+		linkTestSubtask(t, s, parent.ID, second.ID)
+
+		_, err := updateTasks(s, u, &Task{Done: true, ProjectID: 1}, []int64{first.ID, second.ID}, []string{"done"}, nil, false)
+		require.NoError(t, err)
+
+		assert.True(t, isTestTaskDone(t, s, parent.ID))
+	})
+}
