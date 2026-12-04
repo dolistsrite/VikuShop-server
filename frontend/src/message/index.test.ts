@@ -69,6 +69,16 @@ describe('getErrorText', () => {
 		expect(text).toContain('tasks')
 	})
 
+	it('shows the readable subtask depth error with its limit', () => {
+		const text = getErrorText({
+			code: 4046,
+			message: 'Subtasks can only be nested 1 level(s) deep.',
+			i18n_params: {max: '1'},
+		})
+
+		expect(text).toBe('Subtasks can only be nested 1 level(s) deep on this server.')
+	})
+
 	it('falls back to empty placeholders when i18n_params is missing, without crashing', () => {
 		const text = getErrorText({
 			code: 14002,

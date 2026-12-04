@@ -1417,6 +1417,8 @@
       "deleteText1": "Are you sure you want to delete this task relation?",
       "select": "Select a relation kind",
       "taskRequired": "Please select a task or enter a new task title.",
+      "onlyOneLevelHasParent": "Only one level of subtasks: this task is already a subtask, so it can't have subtasks of its own.",
+      "onlyOneLevelHasSubtasks": "Only one level of subtasks: this task has subtasks, so it can't become a subtask itself.",
       "kinds": {
         "subtask": "Subtask | Subtasks",
         "parenttask": "Parent Task | Parent Tasks",
