@@ -24,22 +24,25 @@ import (
 	"xorm.io/xorm"
 )
 
-// autoCompleteParentTasks marks the parent task(s) of a just-completed subtask as done if
-// service.autodoneparenttask is enabled and every subtask of that parent is done.
+// autoCompleteParentTasks keeps the parent task(s) of a subtask in sync when
+// service.autodoneparenttask is enabled:
+//   - a subtask that just went from open to done marks its parent done if every subtask of
+//     that parent is done now,
+//   - a subtask that just went from done to open reopens its parent if that is done.
 //
-// It is a no-op for tasks that were not just completed. Reopening a subtask never reopens
-// the parent; if that should ever change, this is the only place to extend.
+// It is a no-op unless the done state of the subtask actually changed in this update. This is
+// deliberate: manually reopening a parent whose subtasks are all done must not close it again,
+// which only holds because the check is bound to the subtask transition.
 //
-// A parent is left untouched, without an error, if
-//   - the doer has no write access to its project,
-//   - it is already done, or
-//   - it is a repeating task (completing it would reschedule it, which must be an explicit user action).
+// A parent is left untouched, without an error, if the doer has no write access to its
+// project or, when completing, if it is already done or a repeating task (completing it would
+// reschedule it, which must be an explicit user action).
 //
-// Completing the parent goes through updateSingleTask, so done_at, buckets, the task updated
-// event (and with it webhooks) behave exactly like a manual update, and the check cascades to
-// the next level up.
+// The parent is changed through updateSingleTask, so done_at, buckets, the task updated
+// event (and with it webhooks) behave exactly like a manual update, and the change cascades
+// to the next level up. All API paths (v1, v2, bulk) end up in updateSingleTaskInViews.
 func autoCompleteParentTasks(s *xorm.Session, a web.Auth, subtask *Task, wasDone bool) error {
-	if !config.ServiceAutoDoneParentTask.GetBool() || wasDone || !subtask.Done {
+	if !config.ServiceAutoDoneParentTask.GetBool() || wasDone == subtask.Done {
 		return nil
 	}
 
@@ -50,14 +53,14 @@ func autoCompleteParentTasks(s *xorm.Session, a web.Auth, subtask *Task, wasDone
 	}
 
 	for _, rel := range relations {
-		if err := autoCompleteParentTask(s, a, rel.OtherTaskID); err != nil {
+		if err := syncParentTask(s, a, rel.OtherTaskID, subtask.Done); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-func autoCompleteParentTask(s *xorm.Session, a web.Auth, parentID int64) error {
+func syncParentTask(s *xorm.Session, a web.Auth, parentID int64, subtaskDone bool) error {
 	parent, err := GetTaskSimple(s, &Task{ID: parentID})
 	if err != nil {
 		if IsErrTaskDoesNotExist(err) {
@@ -65,13 +68,23 @@ func autoCompleteParentTask(s *xorm.Session, a web.Auth, parentID int64) error {
 		}
 		return err
 	}
+	if subtaskDone {
+		return completeParentIfAllDone(s, a, parent)
+	}
+	if !parent.Done {
+		return nil
+	}
+	return updateParentDone(s, a, parent, false)
+}
+
+func completeParentIfAllDone(s *xorm.Session, a web.Auth, parent *Task) error {
 	if parent.Done || parent.isRepeating() {
 		return nil
 	}
 
 	open, err := s.Table("task_relations").
 		Join("INNER", "tasks", "tasks.id = task_relations.other_task_id").
-		Where(builder.Eq{"task_relations.task_id": parentID, "task_relations.relation_kind": RelationKindSubtask, "tasks.done": false}).
+		Where(builder.Eq{"task_relations.task_id": parent.ID, "task_relations.relation_kind": RelationKindSubtask, "tasks.done": false}).
 		And(taskNotDeletedCond("tasks")).
 		Exist()
 	if err != nil {
@@ -81,6 +94,10 @@ func autoCompleteParentTask(s *xorm.Session, a web.Auth, parentID int64) error {
 		return nil
 	}
 
+	return updateParentDone(s, a, parent, true)
+}
+
+func updateParentDone(s *xorm.Session, a web.Auth, parent *Task, done bool) error {
 	can, err := (&Project{ID: parent.ProjectID}).CanWrite(s, a)
 	if err != nil {
 		return err
@@ -89,5 +106,5 @@ func autoCompleteParentTask(s *xorm.Session, a web.Auth, parentID int64) error {
 		return nil
 	}
 
-	return (&Task{ID: parent.ID, Done: true}).updateSingleTask(s, a, []string{"done"})
+	return (&Task{ID: parent.ID, Done: done}).updateSingleTask(s, a, []string{"done"})
 }

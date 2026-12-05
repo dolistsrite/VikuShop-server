@@ -122,7 +122,7 @@ func TestAutoDoneParentTask(t *testing.T) {
 		assert.True(t, isTestTaskDone(t, s, grandparent.ID))
 	})
 
-	t.Run("reopening a subtask keeps parent done", func(t *testing.T) {
+	t.Run("reopening a subtask reopens the done parent", func(t *testing.T) {
 		db.LoadAndAssertFixtures(t)
 		s := db.NewSession()
 		defer s.Close()
@@ -134,6 +134,54 @@ func TestAutoDoneParentTask(t *testing.T) {
 		require.NoError(t, (&Task{ID: child.ID, Done: false}).updateSingleTask(s, u, []string{"done"}))
 
 		assert.False(t, isTestTaskDone(t, s, child.ID))
+		assert.False(t, isTestTaskDone(t, s, parent.ID))
+	})
+
+	t.Run("reopen cascades up while parents are done", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		grandparent := insertTestTask(t, s, 1, 901, true, 0)
+		parent := insertTestTask(t, s, 1, 902, true, 0)
+		child := insertTestTask(t, s, 1, 903, true, 0)
+		linkTestSubtask(t, s, grandparent.ID, parent.ID)
+		linkTestSubtask(t, s, parent.ID, child.ID)
+
+		require.NoError(t, (&Task{ID: child.ID, Done: false}).updateSingleTask(s, u, []string{"done"}))
+
+		assert.False(t, isTestTaskDone(t, s, parent.ID))
+		assert.False(t, isTestTaskDone(t, s, grandparent.ID))
+	})
+
+	t.Run("manually reopening the parent does not close it again", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		parent := insertTestTask(t, s, 1, 901, true, 0)
+		child := insertTestTask(t, s, 1, 902, true, 0)
+		linkTestSubtask(t, s, parent.ID, child.ID)
+
+		require.NoError(t, (&Task{ID: parent.ID, Done: false}).updateSingleTask(s, u, []string{"done"}))
+
+		assert.False(t, isTestTaskDone(t, s, parent.ID))
+		assert.True(t, isTestTaskDone(t, s, child.ID))
+	})
+
+	t.Run("reopening a subtask with option off keeps parent done", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		config.ServiceAutoDoneParentTask.Set(false)
+		t.Cleanup(func() { config.ServiceAutoDoneParentTask.Set(true) })
+		s := db.NewSession()
+		defer s.Close()
+
+		parent := insertTestTask(t, s, 1, 901, true, 0)
+		child := insertTestTask(t, s, 1, 902, true, 0)
+		linkTestSubtask(t, s, parent.ID, child.ID)
+
+		require.NoError(t, (&Task{ID: child.ID, Done: false}).updateSingleTask(s, u, []string{"done"}))
+
 		assert.True(t, isTestTaskDone(t, s, parent.ID))
 	})
 
