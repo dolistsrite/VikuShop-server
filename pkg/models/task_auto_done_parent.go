@@ -69,12 +69,12 @@ func syncParentTask(s *xorm.Session, a web.Auth, parentID int64, subtaskDone boo
 		return err
 	}
 	if subtaskDone {
-		return completeParentIfAllDone(s, a, parent)
+		return completeParentIfAllDone(s, a, &parent)
 	}
 	if !parent.Done {
 		return nil
 	}
-	return updateParentDone(s, a, parent, false)
+	return updateParentDone(s, a, &parent, false)
 }
 
 func completeParentIfAllDone(s *xorm.Session, a web.Auth, parent *Task) error {
