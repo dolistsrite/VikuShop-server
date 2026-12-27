@@ -163,7 +163,7 @@ func BuildInfo() VikunjaInfos {
 		PublicTeamsEnabled:     config.ServiceEnablePublicTeams.GetBool(),
 		AllowIconChanges:       config.ServiceAllowIconChanges.GetBool(),
 		ConcurrentWrites:       config.DatabaseType.GetString() != "sqlite",
-		MaxSubtaskDepth:        config.ServiceMaxSubtaskDepth.GetInt(),
+		MaxSubtaskDepth:        max(config.ServiceMaxSubtaskDepth.GetInt(), 0),
 		EnabledProFeatures:     proFeatureNames,
 		AvailableMigrators: []string{
 			(&vikunja_file.FileMigrator{}).Name(),

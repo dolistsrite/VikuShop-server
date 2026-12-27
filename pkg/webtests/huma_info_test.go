@@ -126,3 +126,15 @@ func TestHumaInfoMaxSubtaskDepth(t *testing.T) {
 		assert.InDelta(t, float64(depth), body["max_subtask_depth"], 0)
 	}
 }
+
+func TestHumaInfoMaxSubtaskDepthNegative(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+
+	t.Cleanup(func() { config.ServiceMaxSubtaskDepth.Set(0) })
+	config.ServiceMaxSubtaskDepth.Set(-1)
+
+	rec := humaRequest(t, e, http.MethodGet, "/api/v2/info", "", "", "")
+	require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+	assert.Contains(t, rec.Body.String(), `"max_subtask_depth":0`)
+}

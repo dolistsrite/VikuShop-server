@@ -61,7 +61,7 @@
                 {
                     "key": "maxsubtaskdepth",
                     "default_value": "0",
-                    "comment": "The maximum number of subtask levels below a task. Creating a subtask or parent task relation that would make a subtask/parent task chain deeper is rejected, through the API, CalDAV and imports. 1 allows subtasks but no subtasks of subtasks. 0 means unlimited. Existing deeper chains are left untouched."
+                    "comment": "The maximum number of subtask levels below a task. Creating a subtask or parent task relation that would make a subtask/parent task chain deeper is rejected, through the API, CalDAV and imports. 1 allows subtasks but no subtasks of subtasks. 0 or a negative value means unlimited. Existing deeper chains are left untouched. The check counts all relations, including subtasks in the trash and subtasks the user has no permission to read."
                 },
                 {
                     "key": "enablecaldav",
