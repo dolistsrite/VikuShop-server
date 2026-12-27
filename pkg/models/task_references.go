@@ -305,6 +305,7 @@ func (r *TaskReference) Update(s *xorm.Session, a web.Auth) error {
 		}
 		event = &TaskReferenceCreatedEvent{Task: &task, Reference: r, Doer: doer}
 	}
+	markProjectsChanged(s, task.ProjectID)
 
 	if err := addCreatorsToTaskReferences(s, []*TaskReference{r}); err != nil {
 		return err
@@ -339,6 +340,7 @@ func (r *TaskReference) Delete(s *xorm.Session, a web.Auth) error {
 		return err
 	}
 
+	markProjectsChanged(s, task.ProjectID)
 	events.DispatchOnCommit(s, &TaskReferenceDeletedEvent{Task: &task, Reference: r, Doer: doerFromAuth(s, a)})
 	return nil
 }

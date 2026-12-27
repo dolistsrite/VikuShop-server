@@ -34,7 +34,7 @@ var (
 	realtimeMember = &user.User{ID: 2, Username: "user2"}
 )
 
-func enableRealtimeProjectEvents(t *testing.T, connected ...int64) *xorm.Session {
+func switchRealtimeProjectEventsOn(t *testing.T, connected ...int64) {
 	t.Helper()
 	config.ServiceRealtimeProjectEvents.Set(true)
 	SetProjectChangedSubscribers(func() []int64 { return connected })
@@ -42,6 +42,11 @@ func enableRealtimeProjectEvents(t *testing.T, connected ...int64) *xorm.Session
 		config.ServiceRealtimeProjectEvents.Set(false)
 		SetProjectChangedSubscribers(nil)
 	})
+}
+
+func enableRealtimeProjectEvents(t *testing.T, connected ...int64) *xorm.Session {
+	t.Helper()
+	switchRealtimeProjectEventsOn(t, connected...)
 	db.LoadAndAssertFixtures(t)
 	s := db.NewSession()
 	t.Cleanup(func() { s.Close() })
@@ -108,6 +113,16 @@ func TestProjectsChangedEventCollection(t *testing.T) {
 		ev := runProjectChange(t, s, func() error {
 			return (&Task{Title: "x", ProjectID: 1}).Create(s, realtimeOwner)
 		})
+		assert.Nil(t, ev)
+	})
+
+	t.Run("switch off collects nothing on permanent deletion", func(t *testing.T) {
+		s := enableRealtimeProjectEvents(t, realtimeOwner.ID)
+		config.ServiceRealtimeProjectEvents.Set(false)
+		p := realtimeProject(t, s, "purge", 0)
+		require.NoError(t, p.Delete(s, realtimeOwner))
+
+		ev := runProjectChange(t, s, func() error { return p.DeletePermanently(s, realtimeOwner) })
 		assert.Nil(t, ev)
 	})
 
@@ -321,6 +336,67 @@ func TestProjectsChangedEventCollection(t *testing.T) {
 		assert.Equal(t, []int64{realtimeMember.ID}, ev.FormerReaders[p.ID])
 	})
 
+	t.Run("task deleted and restored", func(t *testing.T) {
+		s := enableRealtimeProjectEvents(t)
+		task := realtimeTask(t, s, 1)
+
+		ev := runProjectChange(t, s, func() error { return task.Delete(s, realtimeOwner) })
+		require.NotNil(t, ev)
+		assert.Equal(t, []int64{1}, ev.ProjectIDs)
+
+		ev = runProjectChange(t, s, func() error { return task.Restore(s, realtimeOwner) })
+		require.NotNil(t, ev)
+		assert.Equal(t, []int64{1}, ev.ProjectIDs)
+	})
+
+	t.Run("task reference added, changed and removed", func(t *testing.T) {
+		s := enableRealtimeProjectEvents(t)
+		task := realtimeTask(t, s, 1)
+		ref := &TaskReference{TaskID: task.ID, URL: "https://example.com/offer", Title: "offer"}
+
+		for _, change := range []func() error{
+			func() error { return ref.Update(s, realtimeOwner) },
+			func() error {
+				ref.Title = "changed"
+				return ref.Update(s, realtimeOwner)
+			},
+			func() error { return ref.Delete(s, realtimeOwner) },
+		} {
+			ev := runProjectChange(t, s, change)
+			require.NotNil(t, ev)
+			assert.Equal(t, []int64{1}, ev.ProjectIDs)
+		}
+	})
+
+	t.Run("joining a team through team sync", func(t *testing.T) {
+		s := enableRealtimeProjectEvents(t)
+		p := realtimeProject(t, s, "sso", 0)
+		team := &Team{Name: "sso", ExternalID: "ext-realtime", Issuer: "https://issuer.example", CreatedByID: realtimeOwner.ID}
+		_, err := s.Insert(team)
+		require.NoError(t, err)
+		_, err = s.Insert(&TeamProject{TeamID: team.ID, ProjectID: p.ID})
+		require.NoError(t, err)
+
+		ev := runProjectChange(t, s, func() error {
+			return SyncExternalTeamsForUser(s, realtimeMember, []*Team{{Name: "sso", ExternalID: "ext-realtime"}}, "https://issuer.example", "")
+		})
+		require.NotNil(t, ev)
+		assert.Equal(t, []int64{p.ID}, ev.ProjectIDs)
+	})
+
+	t.Run("joining a team through an invite link", func(t *testing.T) {
+		s, _ := inviteLinkSetup(t)
+		switchRealtimeProjectEventsOn(t)
+
+		ev := runProjectChange(t, s, func() error {
+			_, err := RegisterUserViaInviteLink(s, "unlimited", &user.User{Username: "realtimeinvitee", Email: "realtimeinvitee@example.com", Password: "12345678"})
+			return err
+		})
+		require.NotNil(t, ev)
+		// project 3 is shared with team 1, the team of the link
+		assert.Contains(t, ev.ProjectIDs, int64(3))
+	})
+
 	t.Run("owner change", func(t *testing.T) {
 		s := enableRealtimeProjectEvents(t, realtimeOwner.ID)
 		p := realtimeProject(t, s, "owned", 0)
@@ -375,6 +451,15 @@ func TestGetProjectReaders(t *testing.T) {
 	readers, err = GetProjectReaders(s, []int64{grandchild.ID}, nil)
 	require.NoError(t, err)
 	assert.Empty(t, readers)
+
+	invalid := realtimeProject(t, s, "invalid grants", 0)
+	_, err = s.Insert(&ProjectUser{ProjectID: invalid.ID, UserID: 2, Permission: 7})
+	require.NoError(t, err)
+	_, err = s.Insert(&TeamProject{ProjectID: invalid.ID, TeamID: team.ID, Permission: -1})
+	require.NoError(t, err)
+	readers, err = GetProjectReaders(s, []int64{invalid.ID}, all)
+	require.NoError(t, err)
+	assert.Equal(t, []int64{1}, readers[invalid.ID], "grants outside the permission enum are no grants")
 
 	require.NoError(t, owned.Delete(s, realtimeOwner))
 	events.CleanupPending(s)
