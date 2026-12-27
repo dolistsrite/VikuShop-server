@@ -1,0 +1,59 @@
+name: VikuShop image
+
+# Builds the fork's private image. No tests here: they run locally before tagging.
+# Tags look like vikushop-2.9.1-1 (upstream version, then the fork's revision of it).
+# They must not start with "v", which upstream's ci.yml reacts to.
+on:
+  push:
+    tags:
+      - 'vikushop-*'
+  workflow_dispatch: # run it on a tag, not on a branch
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  image:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Version from tag
+        id: version
+        run: |
+          if [[ ! "$GITHUB_REF" =~ ^refs/tags/vikushop-([0-9]+\.[0-9]+\.[0-9]+)-([0-9]+)$ ]]; then
+            echo "::error::Run this on a tag like vikushop-2.9.1-1, not on $GITHUB_REF"
+            exit 1
+          fi
+          echo "image_tag=${BASH_REMATCH[1]}-${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+          # Build metadata, not a pre-release: compares equal to the upstream version.
+          echo "release=v${BASH_REMATCH[1]}+vikushop.${BASH_REMATCH[2]}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - name: Login to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.repository_owner }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - name: Docker meta
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ghcr.io/dolistsrite/vikushop
+          flavor: latest=false
+          tags: |
+            type=raw,value=${{ steps.version.outputs.image_tag }}
+            type=raw,value=latest
+      - name: Build and push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          platforms: linux/amd64
+          push: true
+          provenance: false
+          sbom: false
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: |
+            RELEASE_VERSION=${{ steps.version.outputs.release }}
