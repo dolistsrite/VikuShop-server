@@ -4286,6 +4286,10 @@ export type VikunjaInfos = {
      */
     frontend_url?: string;
     /**
+     * Whether users may remove their own share of a project without being its admin.
+     */
+    leave_shared_projects_enabled?: boolean;
+    /**
      * Links to the instance's legal documents.
      */
     legal?: LegalInfo;
@@ -6242,6 +6246,10 @@ export type VikunjaInfosWritable = {
      * The publicly configured frontend URL of this instance.
      */
     frontend_url?: string;
+    /**
+     * Whether users may remove their own share of a project without being its admin.
+     */
+    leave_shared_projects_enabled?: boolean;
     /**
      * Links to the instance's legal documents.
      */

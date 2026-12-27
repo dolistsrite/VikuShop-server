@@ -17,6 +17,8 @@
 package models
 
 import (
+	"code.vikunja.io/api/pkg/config"
+	"code.vikunja.io/api/pkg/user"
 	"code.vikunja.io/api/pkg/web"
 	"xorm.io/xorm"
 )
@@ -28,7 +30,11 @@ func (lu *ProjectUser) CanCreate(s *xorm.Session, a web.Auth) (bool, error) {
 
 // CanDelete checks if the user can delete a user <-> project relation
 func (lu *ProjectUser) CanDelete(s *xorm.Session, a web.Auth) (bool, error) {
-	return lu.canDoProjectUser(s, a)
+	can, err := lu.canDoProjectUser(s, a)
+	if err != nil || can {
+		return can, err
+	}
+	return lu.canLeaveProject(s, a)
 }
 
 // CanUpdate checks if the user can update a user <-> project relation
@@ -45,4 +51,22 @@ func (lu *ProjectUser) canDoProjectUser(s *xorm.Session, a web.Auth) (bool, erro
 	// Get the project and check if the user has write access on it
 	l := Project{ID: lu.ProjectID}
 	return l.IsAdmin(s, a)
+}
+
+// canLeaveProject checks if the user removes their own share, which does not need admin permissions.
+func (lu *ProjectUser) canLeaveProject(s *xorm.Session, a web.Auth) (bool, error) {
+	if !config.ServiceAllowLeavingSharedProjects.GetBool() {
+		return false, nil
+	}
+
+	// Link share ids overlap with user ids, so only real users may pass.
+	u, is := a.(*user.User)
+	if !is {
+		return false, nil
+	}
+
+	return s.Table("users_projects").
+		Join("INNER", "users", "users.id = users_projects.user_id").
+		Where("users_projects.project_id = ? AND users.id = ? AND users.username = ?", lu.ProjectID, u.ID, lu.Username).
+		Exist()
 }

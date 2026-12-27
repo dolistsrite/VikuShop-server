@@ -74,6 +74,11 @@
                     "comment": "Enable sharing of project via a link"
                 },
                 {
+                    "key": "allowleavingsharedprojects",
+                    "default_value": "false",
+                    "comment": "If enabled, users can remove their own direct share of a project, leaving it, without being an admin of it. Access through a team or a parent project is not affected. Link shares cannot do this."
+                },
+                {
                     "key": "enableregistration",
                     "default_value": "true",
                     "comment": "Whether to let new users registering themselves or not"
