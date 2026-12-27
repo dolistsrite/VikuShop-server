@@ -157,7 +157,7 @@ describe('notificationRoute', () => {
 	it('opens the shared project', () => {
 		for (const recipient_role of ['invitee', 'owner']) {
 			expect(notificationRoute(notification('project.shared', {project: PROJECT, recipient_role}))).toEqual({
-				name: 'task.index',
+				name: 'project.index',
 				params: {projectId: 4},
 			})
 		}

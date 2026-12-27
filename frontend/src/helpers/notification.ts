@@ -91,9 +91,13 @@ export function notificationRoute(n: DatabaseNotification): RouteLocationRaw | n
 		const id = record(payload.task).id
 		return typeof id === 'number' && id > 0 ? {name: 'task.detail', params: {id}} : null
 	}
-	if (n.name === NOTIFICATION_NAMES.PROJECT_CREATED || n.name === NOTIFICATION_NAMES.PROJECT_SHARED) {
+	if (n.name === NOTIFICATION_NAMES.PROJECT_CREATED) {
 		const projectId = record(payload.project).id
 		return typeof projectId === 'number' && projectId > 0 ? {name: 'task.index', params: {projectId}} : null
+	}
+	if (n.name === NOTIFICATION_NAMES.PROJECT_SHARED) {
+		const projectId = record(payload.project).id
+		return typeof projectId === 'number' && projectId > 0 ? {name: 'project.index', params: {projectId}} : null
 	}
 	if (n.name === NOTIFICATION_NAMES.TEAM_MEMBER_ADDED) {
 		const id = record(payload.team).id
