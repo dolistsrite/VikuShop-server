@@ -1326,7 +1326,7 @@ func notifyProjectShared(project *Project, doer *user.User, member *user.User, t
 }
 
 // notifyProjectSharedOnce skips the notification if the recipient still has an
-// unread one about the same project and the same invitee (user or team).
+// unread one about the same project which makes it redundant (see duplicates).
 func notifyProjectSharedOnce(sess *xorm.Session, recipient *user.User, n *ProjectSharedNotification) error {
 	existing, err := notifications.GetNotificationsForNameAndUser(sess, recipient.ID, n.Name(), n.SubjectID())
 	if err != nil {
@@ -1340,7 +1340,7 @@ func notifyProjectSharedOnce(sess *xorm.Session, recipient *user.User, n *Projec
 		if !ok {
 			continue
 		}
-		if previous, is := typed.(*ProjectSharedNotification); is && previous.sameInvitee(n) {
+		if previous, is := typed.(*ProjectSharedNotification); is && n.duplicates(previous) {
 			return nil
 		}
 	}

@@ -167,6 +167,8 @@ func TestProjectSharedNotification_UserShare(t *testing.T) {
 
 		assert.Empty(t, projectSharedPayloads(t, 2))
 		assert.Empty(t, projectSharedPayloads(t, sharedProjectOwner))
+		assert.Zero(t, events.CountDispatchedEvents((&notifications.NotificationCreatedEvent{}).Name()),
+			"nothing may reach the websocket either")
 	})
 
 	t.Run("does not notify the doer sharing with themselves", func(t *testing.T) {
@@ -263,7 +265,39 @@ func TestProjectSharedNotification_TeamShare(t *testing.T) {
 
 		assert.Empty(t, projectSharedPayloads(t, 2))
 		assert.Empty(t, projectSharedPayloads(t, sharedProjectOwner))
+		assert.Zero(t, events.CountDispatchedEvents((&notifications.NotificationCreatedEvent{}).Name()),
+			"nothing may reach the websocket either")
 	})
+}
+
+// A bot gets access to every project it creates through a share with itself,
+// while its owner owns the project. Neither may be notified about that.
+func TestProjectSharedNotification_BotCreatesProject(t *testing.T) {
+	db.LoadAndAssertFixtures(t)
+	enableProjectShareNotifications(t)
+	const (
+		botID      int64 = 23
+		botOwnerID int64 = 21
+	)
+	s := db.NewSession()
+	defer s.Close()
+
+	events.ClearDispatchedEvents()
+	bot := &user.User{ID: botID, Username: "bot-owner-a-assistant", BotOwnerID: botOwnerID}
+	project := &Project{Title: "created by a bot"}
+	require.NoError(t, project.Create(s, bot))
+	require.NoError(t, s.Commit())
+	events.DispatchPending(context.Background(), s)
+	require.Equal(t, botOwnerID, project.OwnerID, "the bot's owner owns the project")
+
+	dispatched := events.GetDispatchedEvents((&ProjectSharedWithUserEvent{}).Name())
+	require.Len(t, dispatched, 1, "creating the project shares it with the bot")
+	events.ClearDispatchedEvents()
+	events.TestListener(t, dispatched[0], &SendProjectSharedWithUserNotification{})
+
+	assert.Empty(t, projectSharedPayloads(t, botOwnerID))
+	assert.Empty(t, projectSharedPayloads(t, botID))
+	assert.Zero(t, events.CountDispatchedEvents((&notifications.NotificationCreatedEvent{}).Name()))
 }
 
 func TestProjectSharedNotification_Owner(t *testing.T) {
@@ -293,7 +327,7 @@ func TestProjectSharedNotification_Owner(t *testing.T) {
 		shareProjectWithTeam(t, sharedProjectOwnedByDoer, 9)
 
 		assert.Empty(t, projectSharedPayloads(t, shareDoer))
-		assert.Len(t, projectSharedPayloads(t, 2), 2, "the invitee is still notified")
+		assert.Len(t, projectSharedPayloads(t, 2), 1, "the invitee is still notified, once per project")
 	})
 }
 
@@ -324,7 +358,21 @@ func TestProjectSharedNotification_Duplicates(t *testing.T) {
 		assert.Equal(t, int64(3), payloadID(t, ownerPayloads[1], "member"))
 		assert.Equal(t, shareTeam, payloadID(t, ownerPayloads[2], "team"))
 		assert.Len(t, projectSharedPayloads(t, 3), 1)
-		assert.Len(t, projectSharedPayloads(t, 2), 2, "direct share and team share are different invitees")
+		assert.Len(t, projectSharedPayloads(t, 2), 1,
+			"an invitee gets one unread message per project, even through a direct and a team share")
+	})
+
+	t.Run("gives an invitee one unread message per project, not per project and invitee", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		enableProjectShareNotifications(t)
+
+		shareProjectWithTeam(t, sharedProjectNotOwnedByDoer, 9) // team 9 only holds user2
+		shareProjectWithUser(t, sharedProjectNotOwnedByDoer, "user2")
+
+		payloads := projectSharedPayloads(t, 2)
+		require.Len(t, payloads, 1)
+		assert.Equal(t, int64(9), payloadID(t, payloads[0], "team"), "the first message stays")
+		assert.Len(t, projectSharedPayloads(t, sharedProjectOwner), 2, "the owner still hears about both invitees")
 	})
 
 	t.Run("sends again once the earlier message was read", func(t *testing.T) {

@@ -454,12 +454,20 @@ func (n *ProjectSharedNotification) Name() string {
 	return "project.shared"
 }
 
-// sameInvitee reports whether both notifications are about the same user or team.
-func (n *ProjectSharedNotification) sameInvitee(other *ProjectSharedNotification) bool {
-	if n.Team != nil || other.Team != nil {
-		return n.Team != nil && other.Team != nil && n.Team.ID == other.Team.ID
+// duplicates reports whether an earlier, still unread notification about the
+// same project makes n redundant: an invitee needs only one per project, the
+// owner one per project and invitee (user or team).
+func (n *ProjectSharedNotification) duplicates(earlier *ProjectSharedNotification) bool {
+	if n.RecipientRole != earlier.RecipientRole {
+		return false
 	}
-	return n.Member != nil && other.Member != nil && n.Member.ID == other.Member.ID
+	if n.RecipientRole != ProjectSharedRecipientOwner {
+		return true
+	}
+	if n.Team != nil || earlier.Team != nil {
+		return n.Team != nil && earlier.Team != nil && n.Team.ID == earlier.Team.ID
+	}
+	return n.Member != nil && earlier.Member != nil && n.Member.ID == earlier.Member.ID
 }
 
 func getOverdueSinceString(until time.Duration, language string) (overdueSince string) {
