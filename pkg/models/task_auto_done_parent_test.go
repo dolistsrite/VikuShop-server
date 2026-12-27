@@ -621,8 +621,8 @@ func updatedAt(t *testing.T, s *xorm.Session, id int64) time.Time {
 	return task.Updated
 }
 
-// Documents a restriction: the parent obeys kanban bucket limits like any task, and since it changes in the
-// same transaction, a parent which does not fit fails the change that triggered it.
+// The parent obeys kanban bucket limits like any task. A parent which does not fit stays as it is, without
+// failing the action on the subtask.
 func TestAutoDoneParentTaskBucketLimit(t *testing.T) {
 	u := &user.User{ID: 1}
 	config.ServiceAutoDoneParentTask.Set(true)
@@ -657,13 +657,65 @@ func TestAutoDoneParentTaskBucketLimit(t *testing.T) {
 		require.EqualValues(t, 1, affected)
 	}
 
+	// Everything the parent sync could write: done, done_at and the bucket in every view.
+	type state struct {
+		done    bool
+		doneAt  time.Time
+		buckets map[int64]int64
+	}
+	stateOf := func(t *testing.T, s *xorm.Session, id int64) state {
+		t.Helper()
+		task := &Task{}
+		has, err := s.ID(id).Get(task)
+		require.NoError(t, err)
+		require.True(t, has)
+		rows := []*TaskBucket{}
+		require.NoError(t, s.Where("task_id = ?", id).Find(&rows))
+		buckets := map[int64]int64{}
+		for _, row := range rows {
+			buckets[row.ProjectViewID] = row.BucketID
+		}
+		return state{done: task.Done, doneAt: task.DoneAt, buckets: buckets}
+	}
+
 	t.Run("completing with a full done bucket", func(t *testing.T) {
 		s, view, parent, child := setup(t)
 		limitToOne(t, s, view.DoneBucketID)
+		before := stateOf(t, s, parent.ID)
 
-		err := (&Task{ID: child.ID, Done: true}).updateSingleTask(s, u, []string{"done"})
+		completeTestSubtask(t, s, u, child)
 
-		assertParentOverflows(t, err, parent)
+		assert.True(t, isTestTaskDone(t, s, child.ID))
+		assert.Equal(t, before, stateOf(t, s, parent.ID))
+	})
+
+	t.Run("completing with a full done bucket in a second kanban view", func(t *testing.T) {
+		s, view, parent, child := setup(t)
+		second := &ProjectView{
+			Title:                   "second kanban",
+			ProjectID:               view.ProjectID,
+			ViewKind:                ProjectViewKindKanban,
+			BucketConfigurationMode: BucketConfigurationModeManual,
+		}
+		require.NoError(t, second.Create(s, u))
+		filler := &Task{Title: "filler", ProjectID: view.ProjectID}
+		require.NoError(t, filler.Create(s, u))
+		full := &Bucket{}
+		has, err := s.Where("project_view_id = ?", second.ID).OrderBy("position desc, id desc").Get(full)
+		require.NoError(t, err)
+		require.True(t, has)
+		_, err = s.ID(second.ID).Cols("done_bucket_id").Update(&ProjectView{DoneBucketID: full.ID})
+		require.NoError(t, err)
+		require.NoError(t, (&TaskBucket{TaskID: filler.ID, ProjectViewID: second.ID, BucketID: full.ID}).upsert(s))
+		// The subtask takes one of the two places.
+		_, err = s.ID(full.ID).Cols("limit").Update(&Bucket{Limit: 2})
+		require.NoError(t, err)
+		before := stateOf(t, s, parent.ID)
+
+		completeTestSubtask(t, s, u, child)
+
+		assert.True(t, isTestTaskDone(t, s, child.ID))
+		assert.Equal(t, before, stateOf(t, s, parent.ID))
 	})
 
 	t.Run("reopening with a full default bucket", func(t *testing.T) {
@@ -673,10 +725,12 @@ func TestAutoDoneParentTaskBucketLimit(t *testing.T) {
 		defaultBucketID, err := getDefaultBucketID(s, view)
 		require.NoError(t, err)
 		limitToOne(t, s, defaultBucketID)
+		before := stateOf(t, s, parent.ID)
 
-		err = (&Task{ID: child.ID, Done: false}).updateSingleTask(s, u, []string{"done"})
+		require.NoError(t, (&Task{ID: child.ID, Done: false}).updateSingleTask(s, u, []string{"done"}))
 
-		assertParentOverflows(t, err, parent)
+		assert.False(t, isTestTaskDone(t, s, child.ID))
+		assert.Equal(t, before, stateOf(t, s, parent.ID))
 	})
 
 	t.Run("linking an open subtask with a full default bucket", func(t *testing.T) {
@@ -687,16 +741,16 @@ func TestAutoDoneParentTaskBucketLimit(t *testing.T) {
 		defaultBucketID, err := getDefaultBucketID(s, view)
 		require.NoError(t, err)
 		limitToOne(t, s, defaultBucketID)
+		before := stateOf(t, s, parent.ID)
 
-		err = (&TaskRelation{TaskID: parent.ID, OtherTaskID: added.ID, RelationKind: RelationKindSubtask}).Create(s, u)
+		require.NoError(t, (&TaskRelation{TaskID: parent.ID, OtherTaskID: added.ID, RelationKind: RelationKindSubtask}).Create(s, u))
 
-		assertParentOverflows(t, err, parent)
+		require.NoError(t, s.Commit())
+		db.AssertExists(t, "task_relations", map[string]interface{}{
+			"task_id":       parent.ID,
+			"other_task_id": added.ID,
+			"relation_kind": RelationKindSubtask,
+		}, false)
+		assert.Equal(t, before, stateOf(t, s, parent.ID))
 	})
-}
-
-func assertParentOverflows(t *testing.T, err error, parent *Task) {
-	t.Helper()
-	var overflow ErrBucketLimitExceeded
-	require.ErrorAs(t, err, &overflow)
-	assert.Equal(t, parent.ID, overflow.TaskID)
 }
