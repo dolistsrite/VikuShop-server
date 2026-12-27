@@ -256,8 +256,9 @@ func GetTrashedTasks(s *xorm.Session, a web.Auth, page, perPage int) (trashed []
 	return trashed, total, nil
 }
 
-// addMoreInfoToTasks leaves out relations to soft-deleted tasks. In the trash, add those to tasks which
-// are in the caller's trash themselves, on any page.
+// addTrashedRelatedTasks adds the related tasks which addMoreInfoToTasks leaves out because they are
+// soft-deleted, as far as they match inTrash, the condition of the caller's trash listing. They do not
+// have to be on the same page as the tasks in taskMap.
 func addTrashedRelatedTasks(s *xorm.Session, a web.Auth, taskMap map[int64]*Task, inTrash builder.Cond) error {
 	if len(taskMap) == 0 {
 		return nil
@@ -286,8 +287,7 @@ func addTrashedRelatedTasks(s *xorm.Session, a web.Auth, taskMap map[int64]*Task
 		return err
 	}
 
-	appendRelatedTasks(taskMap, relations, trashed, favorites)
-	return nil
+	return appendRelatedTasks(taskMap, relations, trashed, favorites)
 }
 
 // TrashCount is what emptying a trash would purge.

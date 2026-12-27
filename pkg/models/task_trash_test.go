@@ -611,6 +611,33 @@ func TestGetTrashedTasks_RelatedTasks(t *testing.T) {
 		related := relatedIDs(tasks[2].RelatedTasks, RelationKindSubtask)
 		assert.Equal(t, map[int64]bool{3: false, 4: true}, related)
 	})
+	t.Run("trashed task of another owner with a write share", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		// 19 is in a project of user 6 which user 1 can write
+		relate(t, 2, 19, RelationKindRelated)
+		setDeleted(t, 2, time.Now())
+		setDeleted(t, 19, time.Now())
+
+		tasks := trash(t, 1, 50)
+
+		assert.Contains(t, tasks, int64(19))
+		assert.Equal(t, map[int64]bool{19: true}, relatedIDs(tasks[2].RelatedTasks, RelationKindRelated))
+	})
+	t.Run("restored parent", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		relate(t, 2, 3, RelationKindSubtask)
+		relate(t, 3, 2, RelationKindParenttask)
+		trashTaskForTest(t, 2, u1)
+		trashTaskForTest(t, 3, u1)
+
+		_, err := restoreTaskForTest(t, 2, u1)
+		require.NoError(t, err)
+		tasks := trash(t, 1, 50)
+
+		db.AssertExists(t, "task_relations", map[string]any{"task_id": 2, "other_task_id": 3, "relation_kind": RelationKindSubtask}, false)
+		require.Len(t, tasks[3].RelatedTasks[RelationKindParenttask], 1)
+		assert.Equal(t, map[int64]bool{2: false}, relatedIDs(tasks[3].RelatedTasks, RelationKindParenttask))
+	})
 	// Only what the user would see in their own trash.
 	t.Run("trashed tasks outside the own trash stay hidden", func(t *testing.T) {
 		db.LoadAndAssertFixtures(t)
