@@ -126,6 +126,11 @@ func TestProjectsChangedEventCollection(t *testing.T) {
 		assert.Nil(t, ev)
 	})
 
+	t.Run("switch off does not touch the database for a subtree", func(t *testing.T) {
+		// a nil session panics on the first query
+		require.NoError(t, markProjectSubtreeAccessChange(nil, 1))
+	})
+
 	t.Run("a rollback sends nothing", func(t *testing.T) {
 		s := enableRealtimeProjectEvents(t)
 		require.NoError(t, s.Begin())
@@ -366,6 +371,17 @@ func TestProjectsChangedEventCollection(t *testing.T) {
 			require.NotNil(t, ev)
 			assert.Equal(t, []int64{1}, ev.ProjectIDs)
 		}
+	})
+
+	t.Run("re-sending an unchanged task reference reports nothing", func(t *testing.T) {
+		s := enableRealtimeProjectEvents(t)
+		task := realtimeTask(t, s, 1)
+		send := func() error {
+			return (&TaskReference{TaskID: task.ID, URL: "https://example.com/offer", Title: "offer"}).Update(s, realtimeOwner)
+		}
+		require.NotNil(t, runProjectChange(t, s, send))
+
+		assert.Nil(t, runProjectChange(t, s, send))
 	})
 
 	t.Run("joining a team through team sync", func(t *testing.T) {
