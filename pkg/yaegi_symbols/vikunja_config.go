@@ -174,6 +174,7 @@ func init() {
 		"SentryFrontendDsn":                          reflect.ValueOf(config.SentryFrontendDsn),
 		"SentryFrontendEnabled":                      reflect.ValueOf(config.SentryFrontendEnabled),
 		"ServiceAllowIconChanges":                    reflect.ValueOf(config.ServiceAllowIconChanges),
+		"ServiceAutoDoneParentTask":                  reflect.ValueOf(config.ServiceAutoDoneParentTask),
 		"ServiceBcryptRounds":                        reflect.ValueOf(config.ServiceBcryptRounds),
 		"ServiceCustomLogoURL":                       reflect.ValueOf(config.ServiceCustomLogoURL),
 		"ServiceCustomLogoURLDark":                   reflect.ValueOf(config.ServiceCustomLogoURLDark),

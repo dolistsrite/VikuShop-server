@@ -1480,6 +1480,8 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		t.ProjectID = ot.ProjectID
 	}
 
+	wasDone := ot.Done
+
 	// Get the stored reminders
 	reminders, err := getRemindersForTasks(s, []int64{t.ID})
 	if err != nil {
@@ -1838,7 +1840,12 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 		Doer: doerFromAuth(s, a),
 	})
 
-	return updateProjectLastUpdated(s, &Project{ID: t.ProjectID})
+	err = updateProjectLastUpdated(s, &Project{ID: t.ProjectID})
+	if err != nil {
+		return err
+	}
+
+	return autoCompleteParentTasks(s, a, t, wasDone)
 }
 
 func (t *Task) placeMovedTaskInViews(s *xorm.Session, a web.Auth, wasDone bool, views []*ProjectView, landing *Bucket) error {

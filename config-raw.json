@@ -74,6 +74,11 @@
                     "comment": "Enable sharing of project via a link"
                 },
                 {
+                    "key": "autodoneparenttask",
+                    "default_value": "false",
+                    "comment": "Automatically mark a task as done when all of its subtasks are done. Only applies if the user completing the last subtask can edit the parent task. Repeating parent tasks are never completed automatically. Reopening a subtask also reopens a done parent task. Manually reopening a parent task never completes it again."
+                },
+                {
                     "key": "enableregistration",
                     "default_value": "true",
                     "comment": "Whether to let new users registering themselves or not"
