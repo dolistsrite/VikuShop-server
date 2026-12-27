@@ -45,6 +45,8 @@ func RegisterListeners() {
 	events.RegisterListener((&TaskDeletedEvent{}).Name(), &SendTaskDeletedNotification{})
 	events.RegisterListener((&ProjectCreatedEvent{}).Name(), &SendProjectCreatedNotification{})
 	events.RegisterListener((&TeamMemberAddedEvent{}).Name(), &SendTeamMemberAddedNotification{})
+	events.RegisterListener((&ProjectSharedWithUserEvent{}).Name(), &SendProjectSharedWithUserNotification{})
+	events.RegisterListener((&ProjectSharedWithTeamEvent{}).Name(), &SendProjectSharedWithTeamNotification{})
 	events.RegisterListener((&TaskCommentUpdatedEvent{}).Name(), &HandleTaskCommentEditMentions{})
 	events.RegisterListener((&TaskCreatedEvent{}).Name(), &HandleTaskCreateMentions{})
 	events.RegisterListener((&TaskUpdatedEvent{}).Name(), &HandleTaskUpdatedMentions{})
@@ -1176,6 +1178,174 @@ func (s *SendProjectCreatedNotification) Handle(msg *message.Message) (err error
 	}
 
 	return sess.Commit()
+}
+
+// SendProjectSharedWithUserNotification represents a listener
+type SendProjectSharedWithUserNotification struct {
+}
+
+// Name defines the name for the SendProjectSharedWithUserNotification listener
+func (s *SendProjectSharedWithUserNotification) Name() string {
+	return "send.project.shared.user.notification"
+}
+
+// Handle is executed when the event SendProjectSharedWithUserNotification listens on is fired
+func (s *SendProjectSharedWithUserNotification) Handle(msg *message.Message) (err error) {
+	if !config.ServiceNotifyOnProjectShare.GetBool() {
+		return nil
+	}
+
+	event := &ProjectSharedWithUserEvent{}
+	err = json.Unmarshal(msg.Payload, event)
+	if err != nil {
+		return err
+	}
+	if event.User == nil {
+		return nil
+	}
+
+	return notifyProjectShared(event.Project, event.Doer, event.User, nil)
+}
+
+// SendProjectSharedWithTeamNotification represents a listener
+type SendProjectSharedWithTeamNotification struct {
+}
+
+// Name defines the name for the SendProjectSharedWithTeamNotification listener
+func (s *SendProjectSharedWithTeamNotification) Name() string {
+	return "send.project.shared.team.notification"
+}
+
+// Handle is executed when the event SendProjectSharedWithTeamNotification listens on is fired
+func (s *SendProjectSharedWithTeamNotification) Handle(msg *message.Message) (err error) {
+	if !config.ServiceNotifyOnProjectShare.GetBool() {
+		return nil
+	}
+
+	event := &ProjectSharedWithTeamEvent{}
+	err = json.Unmarshal(msg.Payload, event)
+	if err != nil {
+		return err
+	}
+	if event.Team == nil {
+		return nil
+	}
+
+	return notifyProjectShared(event.Project, event.Doer, nil, &ProjectSharedNotificationTeam{
+		ID:   event.Team.ID,
+		Name: event.Team.Name,
+	})
+}
+
+// notifyProjectShared notifies everyone who just got access to a project
+// (member, or the members of team) and the owner, if someone else shared it.
+// The doer is never notified and the owner never gets the invitee message.
+func notifyProjectShared(project *Project, doer *user.User, member *user.User, team *ProjectSharedNotificationTeam) error {
+	// Without a doer there is nobody to name; such shares are made by the system.
+	if project == nil || doer == nil || doer.ID == 0 {
+		return nil
+	}
+
+	sess := db.NewSession()
+	defer sess.Close()
+
+	// The owner is not part of the event payload, and the project may be gone by now.
+	fresh, err := GetProjectSimpleByID(sess, project.ID)
+	if err != nil {
+		if IsErrProjectDoesNotExist(err) {
+			return nil
+		}
+		return err
+	}
+
+	var inviteeIDs []int64
+	if team != nil {
+		inviteeIDs, err = teamMemberIDs(sess, team.ID)
+		if err != nil {
+			return err
+		}
+	} else {
+		inviteeIDs = []int64{member.ID}
+	}
+
+	recipientIDs := make([]int64, 0, len(inviteeIDs))
+	for _, id := range inviteeIDs {
+		if id != doer.ID && id != fresh.OwnerID {
+			recipientIDs = append(recipientIDs, id)
+		}
+	}
+
+	newNotification := func(role string) *ProjectSharedNotification {
+		return &ProjectSharedNotification{
+			Doer:          doer,
+			Project:       fresh,
+			Member:        member,
+			Team:          team,
+			RecipientRole: role,
+		}
+	}
+
+	if len(recipientIDs) > 0 {
+		recipients, err := user.GetUsersByIDs(sess, recipientIDs)
+		if err != nil {
+			return err
+		}
+		for _, id := range recipientIDs {
+			recipient, exists := recipients[id]
+			if !exists {
+				continue
+			}
+			err = notifyProjectSharedOnce(sess, recipient, newNotification(ProjectSharedRecipientInvitee))
+			if err != nil {
+				_ = sess.Rollback()
+				return err
+			}
+		}
+	}
+
+	// Sharing with yourself gives nobody new access, so the owner is not told.
+	selfShare := member != nil && member.ID == doer.ID
+	if doer.ID != fresh.OwnerID && !selfShare {
+		owner, err := user.GetUserByID(sess, fresh.OwnerID)
+		switch {
+		case err == nil:
+			err = notifyProjectSharedOnce(sess, owner, newNotification(ProjectSharedRecipientOwner))
+			if err != nil {
+				_ = sess.Rollback()
+				return err
+			}
+		case user.IsErrUserDoesNotExist(err) || user.IsErrUserStatusError(err):
+			// Disabled or deleted owners are not notified.
+		default:
+			_ = sess.Rollback()
+			return err
+		}
+	}
+
+	return sess.Commit()
+}
+
+// notifyProjectSharedOnce skips the notification if the recipient still has an
+// unread one about the same project which makes it redundant (see duplicates).
+func notifyProjectSharedOnce(sess *xorm.Session, recipient *user.User, n *ProjectSharedNotification) error {
+	existing, err := notifications.GetNotificationsForNameAndUser(sess, recipient.ID, n.Name(), n.SubjectID())
+	if err != nil {
+		return err
+	}
+	for _, dbn := range existing {
+		if !dbn.ReadAt.IsZero() {
+			continue
+		}
+		typed, ok := hydrateNotification(dbn)
+		if !ok {
+			continue
+		}
+		if previous, is := typed.(*ProjectSharedNotification); is && n.duplicates(previous) {
+			return nil
+		}
+	}
+
+	return notifications.Notify(recipient, n, sess)
 }
 
 // WebhookListener represents a listener

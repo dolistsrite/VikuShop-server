@@ -24,6 +24,7 @@ import {
 	normalizeTask,
 } from './tasks'
 import {kanbanKeys} from './kanban'
+import {projectKeys} from './projects'
 vi.mock('@/message', () => ({
 	error: vi.fn(),
 	success: vi.fn(),
@@ -134,6 +135,34 @@ it.each([
 	await client.getMutationCache().build(client, serverCacheEventMutationOptions()).execute(event)
 	expect(client.getQueryData(notificationKeys.all)).toEqual([{id: 1}])
 	expect(client.getQueryState(notificationKeys.all)?.isInvalidated).toBe(true)
+})
+
+it('refreshes the project list when a project was shared with the user', async () => {
+	const client = new QueryClient()
+	client.setQueryData(projectKeys.list(), {items: []})
+	const shared = parseServerCacheEvent('notification.created', {
+		id: 2,
+		name: 'project.shared',
+		notification: {project: {id: 4}},
+	}, 7)!
+	expect(shared).toEqual({
+		kind: 'notifications',
+		projectList: true,
+	})
+	await client.getMutationCache().build(client, serverCacheEventMutationOptions()).execute(shared)
+	expect(client.getQueryState(projectKeys.list())?.isInvalidated).toBe(true)
+})
+
+it('leaves the project list alone for other notifications', async () => {
+	const client = new QueryClient()
+	client.setQueryData(projectKeys.list(), {items: []})
+	const other = parseServerCacheEvent('notification.created', {
+		id: 2,
+		name: 'project.created',
+		notification: {project: {id: 4}},
+	}, 7)!
+	await client.getMutationCache().build(client, serverCacheEventMutationOptions()).execute(other)
+	expect(client.getQueryState(projectKeys.list())?.isInvalidated).toBe(false)
 })
 
 it('invalidates only the notified task comments and detail', async () => {

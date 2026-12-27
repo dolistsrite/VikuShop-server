@@ -42,6 +42,7 @@ func init() {
 	notifications.Register(func() notifications.PersistedNotification { return &ProjectCreatedNotification{} })
 	notifications.Register(func() notifications.PersistedNotification { return &TeamMemberAddedNotification{} })
 	notifications.Register(func() notifications.PersistedNotification { return &UserMentionedInTaskNotification{} })
+	notifications.Register(func() notifications.PersistedNotification { return &ProjectSharedNotification{} })
 }
 
 // getDoerAvatarDataURI returns the avatar data URI for a user, for use in email headers.
@@ -366,6 +367,107 @@ func (n *TeamMemberAddedNotification) ToDB() interface{} {
 // Name returns the name of the notification
 func (n *TeamMemberAddedNotification) Name() string {
 	return "team.member.added"
+}
+
+// Values of ProjectSharedNotification.RecipientRole.
+const (
+	// ProjectSharedRecipientInvitee marks the notification of a user who got
+	// access, directly or as a member of the team the project was shared with.
+	ProjectSharedRecipientInvitee = "invitee"
+	// ProjectSharedRecipientOwner marks the notification of the project owner
+	// when someone else shared their project.
+	ProjectSharedRecipientOwner = "owner"
+)
+
+// ProjectSharedNotificationTeam is the part of a team a project.shared
+// notification stores, deliberately without the member list.
+type ProjectSharedNotificationTeam struct {
+	ID   int64  `json:"id"`
+	Name string `json:"name"`
+}
+
+// ProjectSharedNotification tells a user that a project was shared with them,
+// or tells the owner that someone else shared their project. Exactly one of
+// Member (shared with a user) and Team (shared with a team) is set.
+type ProjectSharedNotification struct {
+	Doer    *user.User                     `json:"doer"`
+	Project *Project                       `json:"project"`
+	Member  *user.User                     `json:"member,omitempty"`
+	Team    *ProjectSharedNotificationTeam `json:"team,omitempty"`
+	// RecipientRole is ProjectSharedRecipientInvitee or ProjectSharedRecipientOwner.
+	RecipientRole string `json:"recipient_role"`
+}
+
+// SubjectID returns the id of the shared project.
+func (n *ProjectSharedNotification) SubjectID() int64 {
+	if n.Project == nil {
+		return 0
+	}
+	return n.Project.ID
+}
+
+func (n *ProjectSharedNotification) message(lang string, escape func(string) string) string {
+	doer := ""
+	if n.Doer != nil {
+		doer = n.Doer.GetName()
+	}
+	title := ""
+	if n.Project != nil {
+		title = n.Project.Title
+	}
+
+	switch {
+	case n.RecipientRole != ProjectSharedRecipientOwner:
+		return i18n.T(lang, "notifications.project.shared.with_you", escape(doer), escape(title))
+	case n.Team != nil:
+		return i18n.T(lang, "notifications.project.shared.with_team", escape(doer), escape(title), escape(n.Team.Name))
+	case n.Member != nil:
+		return i18n.T(lang, "notifications.project.shared.with_user", escape(doer), escape(title), escape(n.Member.GetName()))
+	default:
+		return i18n.T(lang, "notifications.project.shared.with_user", escape(doer), escape(title), "")
+	}
+}
+
+// ToTitle returns the translated one-line title for ProjectSharedNotification
+func (n *ProjectSharedNotification) ToTitle(lang string) string {
+	return n.message(lang, func(s string) string { return s })
+}
+
+// ToMail returns the mail notification for ProjectSharedNotification
+func (n *ProjectSharedNotification) ToMail(lang string) *notifications.Mail {
+	mail := notifications.NewMail()
+	if n.Doer != nil {
+		mail.From(n.Doer.GetNameAndFromEmail())
+	}
+	return mail.
+		Line(n.message(lang, notifications.EscapeMarkdown)).
+		Action(i18n.T(lang, "notifications.common.actions.open_project"), config.ServicePublicURL.GetString()+"projects/"+strconv.FormatInt(n.SubjectID(), 10))
+}
+
+// ToDB returns the ProjectSharedNotification notification in a format which can be saved in the db
+func (n *ProjectSharedNotification) ToDB() interface{} {
+	return n
+}
+
+// Name returns the name of the notification
+func (n *ProjectSharedNotification) Name() string {
+	return "project.shared"
+}
+
+// duplicates reports whether an earlier, still unread notification about the
+// same project makes n redundant: an invitee needs only one per project, the
+// owner one per project and invitee (user or team).
+func (n *ProjectSharedNotification) duplicates(earlier *ProjectSharedNotification) bool {
+	if n.RecipientRole != earlier.RecipientRole {
+		return false
+	}
+	if n.RecipientRole != ProjectSharedRecipientOwner {
+		return true
+	}
+	if n.Team != nil || earlier.Team != nil {
+		return n.Team != nil && earlier.Team != nil && n.Team.ID == earlier.Team.ID
+	}
+	return n.Member != nil && earlier.Member != nil && n.Member.ID == earlier.Member.ID
 }
 
 func getOverdueSinceString(until time.Duration, language string) (overdueSince string) {

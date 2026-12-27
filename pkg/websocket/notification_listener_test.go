@@ -56,6 +56,28 @@ func TestNotificationListener(t *testing.T) {
 		assert.Equal(t, dbn.ID, pushed.ID)
 	})
 
+	t.Run("pushes a project.shared notification to the invitee", func(t *testing.T) {
+		s := setupDBTest(t)
+		InitHub()
+		conn := notificationConn(1)
+		GetHub().Register(conn)
+
+		dbn := storeNotification(t, s, 1, &models.ProjectSharedNotification{
+			Doer:          &user.User{ID: 3},
+			Project:       &models.Project{ID: 3, Title: "Test3"},
+			Member:        &user.User{ID: 1},
+			RecipientRole: models.ProjectSharedRecipientInvitee,
+		})
+		handleNotificationCreated(t, s, dbn.ID, 1)
+
+		require.Len(t, conn.send, 1)
+		msg := <-conn.send
+		assert.Equal(t, "notification.created", msg.Event)
+		pushed, ok := msg.Data.(*notifications.DatabaseNotification)
+		require.True(t, ok, "payload must be the notification itself")
+		assert.Equal(t, "project.shared", pushed.Name)
+	})
+
 	t.Run("does not push once project access is revoked", func(t *testing.T) {
 		s := setupDBTest(t)
 		InitHub()

@@ -94,6 +94,11 @@
                     "comment": "If enabled, users can remove their own direct share of a project, leaving it, without being an admin of it. Access through a team or a parent project is not affected. A user who loses access by leaving has their own webhooks there deleted, as when an admin removes them. Link shares they created are kept. Link share users cannot leave."
                 },
                 {
+                    "key": "notifyonprojectshare",
+                    "default_value": "false",
+                    "comment": "If enabled, users get a project.shared notification when a project is shared with them directly or with a team they are a member of. If someone other than the owner shares the project, the owner gets one too, naming the user or team it was shared with. The user who shared the project is never notified. No second notification is created while the recipient still has an unread one about the same project and the same user or team. Duplicating a project with its shares, inheriting access through a parent project and joining a team which already has access do not notify. Like other notifications, it is also sent by mail if the mailer is enabled."
+                },
+                {
                     "key": "enableregistration",
                     "default_value": "true",
                     "comment": "Whether to let new users registering themselves or not"

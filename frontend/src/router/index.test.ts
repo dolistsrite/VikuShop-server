@@ -12,6 +12,7 @@ vi.mock('@/i18n', () => ({
 }))
 
 import router, {getAuthForRoute} from './index'
+import {notificationRoute} from '@/helpers/notification'
 
 describe('settings route matching', () => {
 	it('routes negative project ids to saved-filter settings', () => {
@@ -48,6 +49,14 @@ describe('task routes', () => {
 		expect(router.resolve('/tasks/PROJ-12').name).toBe('task.by-ref')
 		expect(router.resolve('/tasks/42-12').name).toBe('task.by-ref')
 		expect(router.resolve('/tasks/by/upcoming').name).toBe('tasks.range')
+	})
+})
+
+describe('notification routes', () => {
+	it('opens the project of a project.shared notification', () => {
+		const route = notificationRoute({id: 1, name: 'project.shared', notification: {project: {id: 4}}})
+		expect(route).not.toBeNull()
+		expect(router.resolve(route!).path).toBe('/projects/4')
 	})
 })
 

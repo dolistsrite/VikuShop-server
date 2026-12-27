@@ -2,6 +2,7 @@ import type {DatabaseNotification, User, Task, Project, Team} from '@/client/gen
 import type {RouteLocationRaw} from 'vue-router'
 import {getDisplayName} from '@/helpers/user'
 import {getTaskIdentifier} from '@/helpers/task'
+import {i18n} from '@/i18n'
 
 export const NOTIFICATION_NAMES = {
 	'TASK_COMMENT': 'task.comment',
@@ -12,6 +13,7 @@ export const NOTIFICATION_NAMES = {
 	'PROJECT_CREATED': 'project.created',
 	'TEAM_MEMBER_ADDED': 'team.member.added',
 	'TASK_MENTIONED': 'task.mentioned',
+	'PROJECT_SHARED': 'project.shared',
 } as const
 
 function record(value: unknown): Record<string, unknown> {
@@ -61,6 +63,16 @@ export function notificationText(n: DatabaseNotification, user: Pick<User, 'id'>
 			return `Reminder for ${getTaskIdentifier(task)} ${task.title} (${project.title})`
 		case NOTIFICATION_NAMES.TASK_MENTIONED:
 			return `${getDisplayName(doer)} mentioned you on ${getTaskIdentifier(task)}`
+		case NOTIFICATION_NAMES.PROJECT_SHARED:
+			// recipient_role is 'invitee' for whoever got access and 'owner' for the
+			// owner of a project someone else shared; the payload names a member or a team.
+			if (payload.recipient_role !== 'owner') {
+				return i18n.global.t('notification.projectShared.withYou', {project: project.title})
+			}
+			if (payload.team) {
+				return i18n.global.t('notification.projectShared.withTeam', {project: project.title, team: team.name})
+			}
+			return i18n.global.t('notification.projectShared.withUser', {project: project.title, user: getDisplayName(member)})
 	}
 
 	return ''
@@ -82,6 +94,10 @@ export function notificationRoute(n: DatabaseNotification): RouteLocationRaw | n
 	if (n.name === NOTIFICATION_NAMES.PROJECT_CREATED) {
 		const projectId = record(payload.project).id
 		return typeof projectId === 'number' && projectId > 0 ? {name: 'task.index', params: {projectId}} : null
+	}
+	if (n.name === NOTIFICATION_NAMES.PROJECT_SHARED) {
+		const projectId = record(payload.project).id
+		return typeof projectId === 'number' && projectId > 0 ? {name: 'project.index', params: {projectId}} : null
 	}
 	if (n.name === NOTIFICATION_NAMES.TEAM_MEMBER_ADDED) {
 		const id = record(payload.team).id

@@ -200,6 +200,7 @@ func init() {
 		"ServiceMaxItemsPerPage":                     reflect.ValueOf(config.ServiceMaxItemsPerPage),
 		"ServiceMaxSubtaskDepth":                     reflect.ValueOf(config.ServiceMaxSubtaskDepth),
 		"ServiceMotd":                                reflect.ValueOf(config.ServiceMotd),
+		"ServiceNotifyOnProjectShare":                reflect.ValueOf(config.ServiceNotifyOnProjectShare),
 		"ServicePublicURL":                           reflect.ValueOf(config.ServicePublicURL),
 		"ServiceRealtimeProjectEvents":               reflect.ValueOf(config.ServiceRealtimeProjectEvents),
 		"ServiceRestrictSearchToExternalTeams":       reflect.ValueOf(config.ServiceRestrictSearchToExternalTeams),
