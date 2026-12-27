@@ -691,11 +691,15 @@ func createProjectWithEverything(s *xorm.Session, project *models.ProjectWithTas
 			}
 		}
 
-		bucketsIn, _, _, err := b.ReadAll(s, user, "", 1, 1)
-		if err != nil {
-			return err
+		// Without a kanban view there are no default buckets to remove.
+		var buckets []*models.Bucket
+		if b.ProjectViewID != 0 {
+			bucketsIn, _, _, err := b.ReadAll(s, user, "", 1, 1)
+			if err != nil {
+				return err
+			}
+			buckets = bucketsIn.([]*models.Bucket)
 		}
-		buckets := bucketsIn.([]*models.Bucket)
 
 		migrationBucketIDs := make(map[int64]bool)
 		for _, mb := range bucketsByOldID {

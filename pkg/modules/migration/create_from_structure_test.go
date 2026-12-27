@@ -965,3 +965,14 @@ func TestImportKanbanBucketReferences(t *testing.T) {
 	require.NoError(t, InsertFromStructure([]*models.ProjectWithTasksAndBuckets{p}, &user.User{ID: 1}))
 	db.AssertExists(t, "project_views", map[string]any{"id": view.ID, "default_bucket_id": first.ID, "done_bucket_id": last.ID}, false)
 }
+
+// There are no default buckets to clean up then.
+func TestImportOwnViewsWithoutKanbanAndTasks(t *testing.T) {
+	db.LoadAndAssertFixtures(t)
+	p := &models.ProjectWithTasksAndBuckets{Project: models.Project{
+		Title: "imported views",
+		Views: []*models.ProjectView{{ID: 5, Title: "Table", ViewKind: models.ProjectViewKindTable}},
+	}}
+	require.NoError(t, InsertFromStructure([]*models.ProjectWithTasksAndBuckets{p}, &user.User{ID: 1}))
+	db.AssertExists(t, "projects", map[string]interface{}{"title": "imported views"}, false)
+}
