@@ -35,7 +35,7 @@ import (
 // which only holds because the check is bound to the subtask transition.
 //
 // A parent is left untouched, without an error, if the doer has no write access to its
-// project or, when completing, if it is already done or a repeating task (completing it would
+// project, the project is archived or in the trash or, when completing, if it is already done or a repeating task (completing it would
 // reschedule it, which must be an explicit user action).
 //
 // The parent is changed through updateSingleTask, so done_at, buckets, the task updated
@@ -98,7 +98,19 @@ func completeParentIfAllDone(s *xorm.Session, a web.Auth, parent *Task) error {
 }
 
 func updateParentDone(s *xorm.Session, a web.Auth, parent *Task, done bool) error {
-	can, err := (&Project{ID: parent.ProjectID}).CanWrite(s, a)
+	project := &Project{ID: parent.ProjectID}
+	// Checked up front: CanWrite reports these as errors, which would fail the subtask update,
+	// and lets instance admins write to archived projects.
+	err := project.CheckIsArchived(s)
+	if IsErrProjectIsArchived(err) || IsErrProjectDoesNotExist(err) {
+		// A trashed project does not exist for this lookup.
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+
+	can, err := project.CanWrite(s, a)
 	if err != nil {
 		return err
 	}
