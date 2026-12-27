@@ -539,3 +539,84 @@ func TestAutoDoneParentTaskOnNewSubtask(t *testing.T) {
 		assert.True(t, isTestTaskDone(t, s, parent.ID))
 	})
 }
+
+// Clients only fetch a parent again when its updated timestamp moves.
+func TestAutoDoneParentTaskBumpsUpdated(t *testing.T) {
+	u := &user.User{ID: 1}
+	config.ServiceAutoDoneParentTask.Set(true)
+	t.Cleanup(func() { config.ServiceAutoDoneParentTask.Set(false) })
+
+	past := time.Date(2018, 12, 1, 0, 0, 0, 0, time.UTC)
+
+	// The database stores seconds, so the parent is moved into the past instead of comparing with "now".
+	backdate := func(t *testing.T, s *xorm.Session, ids ...int64) {
+		t.Helper()
+		_, err := s.In("id", ids).NoAutoTime().Cols("updated").Update(&Task{Updated: past})
+		require.NoError(t, err)
+		for _, id := range ids {
+			require.True(t, updatedAt(t, s, id).Equal(past))
+		}
+	}
+
+	for _, tc := range []struct {
+		name    string
+		done    bool // state of both parents before the trigger
+		trigger func(t *testing.T, s *xorm.Session, parent, child *Task)
+		linked  bool
+	}{
+		{
+			name:   "completing the last subtask",
+			linked: true,
+			trigger: func(t *testing.T, s *xorm.Session, _, child *Task) {
+				completeTestSubtask(t, s, u, child)
+			},
+		},
+		{
+			name:   "reopening a subtask",
+			done:   true,
+			linked: true,
+			trigger: func(t *testing.T, s *xorm.Session, _, child *Task) {
+				require.NoError(t, (&Task{ID: child.ID, Done: false}).updateSingleTask(s, u, []string{"done"}))
+			},
+		},
+		{
+			name: "linking an open subtask",
+			done: true,
+			trigger: func(t *testing.T, s *xorm.Session, parent, child *Task) {
+				// From the child side, so that creating the relation alone does not touch the parent.
+				require.NoError(t, (&TaskRelation{TaskID: child.ID, OtherTaskID: parent.ID, RelationKind: RelationKindParenttask}).Create(s, u))
+			},
+		},
+	} {
+		t.Run(tc.name+" bumps updated on the parent and grandparent", func(t *testing.T) {
+			db.LoadAndAssertFixtures(t)
+			s := db.NewSession()
+			defer s.Close()
+
+			grandparent := insertTestTask(t, s, 1, 901, tc.done, 0)
+			parent := insertTestTask(t, s, 1, 902, tc.done, 0)
+			// A child already linked to a done parent is done too, a new one is still open.
+			child := insertTestTask(t, s, 1, 903, tc.done && tc.linked, 0)
+			linkTestSubtask(t, s, grandparent.ID, parent.ID)
+			if tc.linked {
+				linkTestSubtask(t, s, parent.ID, child.ID)
+			}
+			backdate(t, s, grandparent.ID, parent.ID)
+
+			tc.trigger(t, s, parent, child)
+
+			assert.Equal(t, !tc.done, isTestTaskDone(t, s, parent.ID))
+			assert.True(t, updatedAt(t, s, parent.ID).After(past))
+			assert.True(t, updatedAt(t, s, grandparent.ID).After(past))
+		})
+	}
+}
+
+func updatedAt(t *testing.T, s *xorm.Session, id int64) time.Time {
+	t.Helper()
+	task := &Task{}
+	has, err := s.ID(id).Get(task)
+	require.NoError(t, err)
+	require.True(t, has)
+	return task.Updated
+}
