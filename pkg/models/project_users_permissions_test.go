@@ -29,6 +29,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"xorm.io/xorm"
+	"xorm.io/xorm/schemas"
 )
 
 func TestProjectUser_CanDoSomething(t *testing.T) {
@@ -157,6 +158,22 @@ func TestProjectUser_LeaveCanDelete(t *testing.T) {
 			assert.False(t, canUpdate, "CanUpdate")
 		})
 	}
+}
+
+// A username variant must not be treated as the own share. MySQL compares usernames
+// case-insensitively, there the variant is the same user.
+func TestProjectUser_LeaveUsernameVariant(t *testing.T) {
+	if db.Type() == schemas.MYSQL {
+		t.Skip("usernames are case-insensitive on MySQL")
+	}
+	db.LoadAndAssertFixtures(t)
+	enableLeavingSharedProjects(t, true)
+	s := db.NewSession()
+	defer s.Close()
+
+	can, err := (&ProjectUser{ProjectID: 3, Username: "USER1"}).CanDelete(s, &user.User{ID: 1})
+	require.NoError(t, err)
+	assert.False(t, can)
 }
 
 // Leaving removes the direct share only, access from elsewhere stays.

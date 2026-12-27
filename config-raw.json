@@ -76,7 +76,7 @@
                 {
                     "key": "allowleavingsharedprojects",
                     "default_value": "false",
-                    "comment": "If enabled, users can remove their own direct share of a project, leaving it, without being an admin of it. Access through a team or a parent project is not affected. Link shares cannot do this."
+                    "comment": "If enabled, users can remove their own direct share of a project, leaving it, without being an admin of it. Access through a team or a parent project is not affected. A user who loses access by leaving has their own webhooks there deleted, as when an admin removes them. Link shares they created are kept. Link share users cannot leave."
                 },
                 {
                     "key": "enableregistration",

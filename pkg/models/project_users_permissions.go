@@ -34,7 +34,13 @@ func (lu *ProjectUser) CanDelete(s *xorm.Session, a web.Auth) (bool, error) {
 	if err != nil || can {
 		return can, err
 	}
-	return lu.canLeaveProject(s, a)
+
+	leaving, err := lu.canLeaveProject(s, a)
+	if leaving {
+		// Deleting link shares needs admin permissions, which the leaving user does not have.
+		lu.AccessLossCleanup.RevokeLinkShares = false
+	}
+	return leaving, err
 }
 
 // CanUpdate checks if the user can update a user <-> project relation
@@ -54,6 +60,7 @@ func (lu *ProjectUser) canDoProjectUser(s *xorm.Session, a web.Auth) (bool, erro
 }
 
 // canLeaveProject checks if the user removes their own share, which does not need admin permissions.
+// If they lose access by leaving, their own webhooks there are deleted, as when an admin removes them.
 func (lu *ProjectUser) canLeaveProject(s *xorm.Session, a web.Auth) (bool, error) {
 	if !config.ServiceAllowLeavingSharedProjects.GetBool() {
 		return false, nil

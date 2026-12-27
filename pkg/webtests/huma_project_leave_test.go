@@ -19,6 +19,7 @@ package webtests
 import (
 	"encoding/json"
 	"net/http"
+	"strconv"
 	"testing"
 
 	"code.vikunja.io/api/pkg/config"
@@ -30,13 +31,55 @@ import (
 	"github.com/stretchr/testify/require"
 )
 
+// insertUserWebhookAndLinkShare gives testuser1 a webhook and a link share on a project.
+func insertUserWebhookAndLinkShare(t *testing.T, projectID int64) {
+	s := db.NewSession()
+	defer s.Close()
+	_, err := s.Insert(
+		&models.Webhook{TargetURL: "https://example.com/leave", Events: []string{"task.updated"}, ProjectID: projectID, CreatedByID: 1, OwnerID: 1, IsEnabled: true},
+		&models.LinkSharing{Hash: "leavetest", ProjectID: projectID, Permission: models.PermissionRead, SharingType: models.SharingTypeWithoutPassword, SharedByID: 1},
+	)
+	require.NoError(t, err)
+	require.NoError(t, s.Commit())
+}
+
+// Link shares may only be deleted by admins, so leaving must not revoke them.
+func TestProjectLeaveKeepsLinkShares(t *testing.T) {
+	setup := func(t *testing.T, projectID int64) {
+		e, err := setupTestEnv()
+		require.NoError(t, err)
+		previous := config.ServiceAllowLeavingSharedProjects.GetBool()
+		config.ServiceAllowLeavingSharedProjects.Set(true)
+		t.Cleanup(func() { config.ServiceAllowLeavingSharedProjects.Set(previous) })
+		insertUserWebhookAndLinkShare(t, projectID)
+
+		path := "/api/v2/projects/" + strconv.FormatInt(projectID, 10) + "/users/user1?revoke_link_shares=true&delete_webhooks=false"
+		rec := humaRequest(t, e, http.MethodDelete, path, "", humaTokenFor(t, &testuser1), "")
+		require.Equal(t, http.StatusNoContent, rec.Code, "body: %s", rec.Body.String())
+	}
+
+	t.Run("former admin leaving", func(t *testing.T) {
+		// testuser1 only has a read share on project 9 but shared it by link before
+		setup(t, 9)
+		db.AssertExists(t, "link_shares", map[string]interface{}{"hash": "leavetest"}, false)
+		// their own webhooks are deleted, as when an admin removes them
+		db.AssertMissing(t, "webhooks", map[string]interface{}{"owner_id": 1, "project_id": 9})
+	})
+	t.Run("admin removing their own share", func(t *testing.T) {
+		// an admin share on project 11, the upstream permission check applies
+		setup(t, 11)
+		db.AssertMissing(t, "link_shares", map[string]interface{}{"hash": "leavetest"})
+	})
+}
+
 // Leaving a shared project is deleting one's own user share, see service.allowleavingsharedprojects.
 func TestProjectLeave(t *testing.T) {
 	setup := func(t *testing.T, enabled bool) func(path, token string) int {
 		e, err := setupTestEnv()
 		require.NoError(t, err)
+		previous := config.ServiceAllowLeavingSharedProjects.GetBool()
 		config.ServiceAllowLeavingSharedProjects.Set(enabled)
-		t.Cleanup(func() { config.ServiceAllowLeavingSharedProjects.Set(false) })
+		t.Cleanup(func() { config.ServiceAllowLeavingSharedProjects.Set(previous) })
 		return func(path, token string) int {
 			return humaRequest(t, e, http.MethodDelete, path, "", token, "").Code
 		}
@@ -75,7 +118,8 @@ func TestProjectLeave(t *testing.T) {
 func TestHumaInfoLeaveSharedProjects(t *testing.T) {
 	e, err := setupTestEnv()
 	require.NoError(t, err)
-	t.Cleanup(func() { config.ServiceAllowLeavingSharedProjects.Set(false) })
+	previous := config.ServiceAllowLeavingSharedProjects.GetBool()
+	t.Cleanup(func() { config.ServiceAllowLeavingSharedProjects.Set(previous) })
 
 	for _, enabled := range []bool{false, true} {
 		config.ServiceAllowLeavingSharedProjects.Set(enabled)
