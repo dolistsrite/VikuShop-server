@@ -70,6 +70,40 @@ describe('notificationText', () => {
 		expect(notificationText(created)).toBe('created Docs')
 	})
 
+	it('tells the invitee that a project was shared with them', () => {
+		const withUser = notification('project.shared', {
+			project: PROJECT,
+			doer: ANA,
+			member: SAM,
+			recipient_role: 'invitee',
+		})
+		expect(notificationText(withUser, {id: 7})).toBe('shared the project "Docs" with you')
+		const withTeam = notification('project.shared', {
+			project: PROJECT,
+			doer: ANA,
+			team: TEAM,
+			recipient_role: 'invitee',
+		})
+		expect(notificationText(withTeam, {id: 7})).toBe('shared the project "Docs" with you')
+	})
+
+	it('tells the owner who their project was shared with', () => {
+		const withUser = notification('project.shared', {
+			project: PROJECT,
+			doer: ANA,
+			member: SAM,
+			recipient_role: 'owner',
+		})
+		expect(notificationText(withUser, {id: 1})).toBe('shared your project "Docs" with sam')
+		const withTeam = notification('project.shared', {
+			project: PROJECT,
+			doer: ANA,
+			team: TEAM,
+			recipient_role: 'owner',
+		})
+		expect(notificationText(withTeam, {id: 1})).toBe('shared your project "Docs" with the team Design')
+	})
+
 	it('spells out task and project for a reminder', () => {
 		const reminder = notification(NOTIFICATION_NAMES.TASK_REMINDER, {
 			task: TASK,
@@ -118,6 +152,16 @@ describe('notificationRoute', () => {
 			name: 'teams.edit',
 			params: {id: 5},
 		})
+	})
+
+	it('opens the shared project', () => {
+		for (const recipient_role of ['invitee', 'owner']) {
+			expect(notificationRoute(notification('project.shared', {project: PROJECT, recipient_role}))).toEqual({
+				name: 'task.index',
+				params: {projectId: 4},
+			})
+		}
+		expect(notificationRoute(notification('project.shared', {}))).toBeNull()
 	})
 
 	it('has no route without a usable target', () => {

@@ -1658,7 +1658,12 @@
     "subscribeFeed": "Subscribe to notifications via Atom feed",
     "clearAll": "Clear notifications",
     "clearAllSuccess": "All notifications have been cleared.",
-    "loadMore": "Load older notifications"
+    "loadMore": "Load older notifications",
+    "projectShared": {
+      "withYou": "shared the project \"{project}\" with you",
+      "withUser": "shared your project \"{project}\" with {user}",
+      "withTeam": "shared your project \"{project}\" with the team {team}"
+    }
   },
   "quickActions": {
     "title": "Search and quick actions",
