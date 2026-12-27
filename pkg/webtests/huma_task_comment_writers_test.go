@@ -148,6 +148,15 @@ func TestWritersEditComments(t *testing.T) {
 				}
 				db.AssertExists(t, "task_comments", map[string]interface{}{"id": 2, "comment": "comment 2"}, false)
 			})
+			// comment 7 is on task 19; testuser1 can write tasks 16 and 19.
+			t.Run("comment of another writable task", func(t *testing.T) {
+				e := setupWritersEditComments(t, true)
+				token := humaTokenFor(t, &testuser1)
+				for _, r := range commentEditRequests("/tasks/16/comments/7")[version] {
+					assert.Equal(t, http.StatusNotFound, doCommentRequest(t, e, r, token), "%s %s", r.method, r.path)
+				}
+				db.AssertExists(t, "task_comments", map[string]interface{}{"id": 7, "task_id": 19, "comment": "comment 7"}, false)
+			})
 			// Link shares have no identity, so they stay limited to their own comments.
 			t.Run("link share", func(t *testing.T) {
 				for name, share := range map[string]struct {
