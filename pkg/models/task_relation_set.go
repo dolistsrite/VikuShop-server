@@ -57,6 +57,7 @@ func (t *Task) SetRelatedTasksByUID(s *xorm.Session, a web.Auth, uidsByKind map[
 	}
 
 	placeholders := 0
+	placeholderIDs := map[int64]bool{}
 	for kind, uids := range uidsByKind {
 		seen := make(map[string]bool, len(uids))
 		for _, uid := range uids {
@@ -81,12 +82,15 @@ func (t *Task) SetRelatedTasksByUID(s *xorm.Session, a web.Auth, uidsByKind map[
 					return false, err
 				}
 				related[uid] = other
+				placeholderIDs[other.ID] = true
 			}
 
 			rel := &TaskRelation{
 				TaskID:       t.ID,
 				OtherTaskID:  other.ID,
 				RelationKind: kind,
+
+				linksPlaceholder: placeholderIDs[other.ID],
 			}
 			can, err := rel.CanCreate(s, a)
 			if err != nil {

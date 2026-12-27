@@ -72,7 +72,7 @@ func TestAutoDoneParentTask(t *testing.T) {
 	})
 }
 
-// The /api/v2 route has its own update handling, so it is covered separately.
+// The /api/v2 route ends up in Task.Update too, but its handler and PATCH handling are its own.
 func TestAutoDoneParentTaskV2(t *testing.T) {
 	e, err := setupTestEnv()
 	require.NoError(t, err)
@@ -98,4 +98,25 @@ func TestAutoDoneParentTaskV2(t *testing.T) {
 		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
 		assert.Equal(t, done, parentDone(t))
 	}
+}
+
+func TestAutoDoneParentTaskV2NewSubtask(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	token := humaTokenFor(t, &testuser1)
+
+	config.ServiceAutoDoneParentTask.Set(true)
+	t.Cleanup(func() { config.ServiceAutoDoneParentTask.Set(false) })
+
+	// Fixtures: task 2 is done, task 3 is open.
+	rec := humaRequest(t, e, http.MethodPost, "/api/v2/tasks/2/relations", `{"other_task_id":3,"relation_kind":"subtask"}`, token, "")
+	require.Equal(t, http.StatusCreated, rec.Code, "body: %s", rec.Body.String())
+
+	s := db.NewSession()
+	defer s.Close()
+	parent := &models.Task{}
+	has, err := s.ID(2).Get(parent)
+	require.NoError(t, err)
+	require.True(t, has)
+	assert.False(t, parent.Done)
 }
