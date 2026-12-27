@@ -197,6 +197,7 @@ func init() {
 		"ServiceMaxAvatarSize":                       reflect.ValueOf(config.ServiceMaxAvatarSize),
 		"ServiceMaxItemsPerPage":                     reflect.ValueOf(config.ServiceMaxItemsPerPage),
 		"ServiceMotd":                                reflect.ValueOf(config.ServiceMotd),
+		"ServiceNotifyOnProjectShare":                reflect.ValueOf(config.ServiceNotifyOnProjectShare),
 		"ServicePublicURL":                           reflect.ValueOf(config.ServicePublicURL),
 		"ServiceRestrictSearchToExternalTeams":       reflect.ValueOf(config.ServiceRestrictSearchToExternalTeams),
 		"ServiceRootpath":                            reflect.ValueOf(config.ServiceRootpath),

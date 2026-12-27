@@ -122,7 +122,12 @@
             }
         },
         "project": {
-            "created": "%[1]s created the project \"%[2]s\""
+            "created": "%[1]s created the project \"%[2]s\"",
+            "shared": {
+                "with_you": "%[1]s shared the project \"%[2]s\" with you",
+                "with_user": "%[1]s shared your project \"%[2]s\" with %[3]s",
+                "with_team": "%[1]s shared your project \"%[2]s\" with the team %[3]s"
+            }
         },
         "team": {
             "member_added": {
