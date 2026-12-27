@@ -106,6 +106,7 @@ function defaultConfig(): ConfigState {
 		allow_icon_changes: true,
 		enabled_pro_features: [],
 		concurrent_writes: false,
+		writers_can_edit_comments_enabled: false,
 	}
 }
 

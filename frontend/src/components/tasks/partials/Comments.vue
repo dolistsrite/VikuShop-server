@@ -102,7 +102,7 @@
 					</div>
 					<Editor
 						:model-value="commentDrafts[c.id] ?? c.comment"
-						:is-edit-enabled="canWrite && c.author?.id === currentUserId"
+						:is-edit-enabled="canWrite && canModify(c)"
 						:upload-callback="attachmentUpload"
 						:upload-enabled="true"
 						:bottom-actions="actions[c.id]"
@@ -236,6 +236,7 @@ import {
 
 import type {Task as ITask} from '@/client/generated'
 
+import {canModifyComment} from '@/helpers/canModifyComment'
 import {generateAttachmentUrl} from '@/helpers/attachments'
 import {useUploadAttachmentsMutation} from '@/client/queries/attachments'
 import {formatDateLong, formatDisplayDate} from '@/helpers/time/formatDate'
@@ -294,6 +295,15 @@ const saving = ref<ITask['id'] | null>(null)
 
 const currentUserId = computed(() => authStore.info?.id ?? null)
 const enabled = computed(() => configStore.task_comments_enabled)
+function canModify(comment: CommentResponse) {
+	return canModifyComment({
+		authorId: comment.author?.id,
+		currentUserId: currentUserId.value,
+		writersCanEdit: configStore.writers_can_edit_comments_enabled,
+		isLinkShare: authStore.isLinkShareAuth,
+	})
+}
+
 const actions = computed(() => {
 	if (!props.canWrite) {
 		return {}
@@ -303,7 +313,7 @@ const actions = computed(() => {
 			action: () => startReplyTo(comment),
 			title: t('task.comment.reply'),
 		}]
-		if (comment.author?.id === currentUserId.value) {
+		if (canModify(comment)) {
 			list.push({
 				action: () => toggleDelete(comment.id),
 				title: t('misc.delete'),
