@@ -385,6 +385,9 @@ func (tp *TaskPosition) Update(s *xorm.Session, a web.Auth) (err error) {
 	if err != nil {
 		return err
 	}
+	if err = markTaskProjectChanged(s, tp.TaskID); err != nil {
+		return err
+	}
 
 	return triggerTaskUpdatedEventForTaskID(s, a, tp.TaskID)
 }

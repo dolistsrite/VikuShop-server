@@ -248,6 +248,9 @@ func RegisterUserViaInviteLink(s *xorm.Session, token string, u *user.User) (*us
 		if _, err := s.Insert(&TeamMember{TeamID: team.ID, UserID: created.ID}); err != nil {
 			return nil, fmt.Errorf("join invited team: %w", err)
 		}
+		if err := markTeamProjectsChanged(s, team.ID); err != nil {
+			return nil, err
+		}
 		events.DispatchOnCommit(s, &TeamMemberAddedEvent{Team: &Team{ID: team.ID, Name: team.Name}, Member: created, Doer: created})
 	}
 	return created, nil

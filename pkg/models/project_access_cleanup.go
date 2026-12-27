@@ -334,6 +334,11 @@ func moveProjectWithAccessCleanup(s *xorm.Session, doer web.Auth, project *Proje
 		return err
 	}
 
+	// project_ancestors still holds the old parents, so this remembers the old readers.
+	if err = markProjectsAccessChange(s, project.ID); err != nil {
+		return err
+	}
+
 	err = moveProjectAncestors(s, project.ID, project.parentID())
 	if err != nil {
 		return err

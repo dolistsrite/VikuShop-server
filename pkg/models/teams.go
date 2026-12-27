@@ -360,6 +360,10 @@ func (t *Team) Delete(s *xorm.Session, a web.Auth) (err error) {
 		return err
 	}
 
+	if err = markProjectsAccessChange(s, projectIDs...); err != nil {
+		return err
+	}
+
 	// Delete the team
 	_, err = s.ID(t.ID).Delete(&Team{})
 	if err != nil {

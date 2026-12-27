@@ -58,6 +58,7 @@ const (
 	ServiceRootpath                       Key = `service.rootpath`
 	ServiceMaxItemsPerPage                Key = `service.maxitemsperpage`
 	ServiceMaxSubtaskDepth                Key = `service.maxsubtaskdepth`
+	ServiceRealtimeProjectEvents          Key = `service.realtimeprojectevents`
 	ServiceDemoMode                       Key = `service.demomode`
 	ServiceMotd                           Key = `service.motd`
 	ServiceEnableLinkSharing              Key = `service.enablelinksharing`
@@ -399,6 +400,7 @@ func initDefaultConfig() {
 	ServiceRootpath.setDefault(getRootpathLocation())
 	ServiceMaxItemsPerPage.setDefault(50)
 	ServiceMaxSubtaskDepth.setDefault(0)
+	ServiceRealtimeProjectEvents.setDefault(false)
 	ServiceMotd.setDefault("")
 	ServiceEnableLinkSharing.setDefault(true)
 	ServiceAutoDoneParentTask.setDefault(false)

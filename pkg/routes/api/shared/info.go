@@ -63,6 +63,8 @@ type VikunjaInfos struct {
 	// ConcurrentWrites reports whether the configured database can handle concurrent writes. It is false on SQLite, where overlapping write transactions deadlock, so clients should serialize batched writes instead of firing them in parallel.
 	ConcurrentWrites bool `json:"concurrent_writes" doc:"Whether the configured database supports concurrent writes. False on SQLite; clients should serialize batched writes when this is false."`
 	MaxSubtaskDepth  int  `json:"max_subtask_depth" doc:"The maximum subtask nesting depth allowed on this instance. 0 means unlimited; 1 means subtasks cannot have subtasks of their own."`
+
+	RealtimeProjectEventsEnabled bool `json:"realtime_project_events_enabled" doc:"Whether websocket clients can subscribe to project.changed."`
 }
 
 // AuthInfo describes the authentication methods enabled on this instance.
@@ -187,6 +189,8 @@ func BuildInfo() VikunjaInfos {
 			},
 		},
 	}
+
+	info.RealtimeProjectEventsEnabled = config.ServiceRealtimeProjectEvents.GetBool()
 
 	providers, err := openid.GetAllProviders()
 	if err != nil {

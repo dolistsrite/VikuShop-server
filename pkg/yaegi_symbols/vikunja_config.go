@@ -200,6 +200,7 @@ func init() {
 		"ServiceMaxSubtaskDepth":                     reflect.ValueOf(config.ServiceMaxSubtaskDepth),
 		"ServiceMotd":                                reflect.ValueOf(config.ServiceMotd),
 		"ServicePublicURL":                           reflect.ValueOf(config.ServicePublicURL),
+		"ServiceRealtimeProjectEvents":               reflect.ValueOf(config.ServiceRealtimeProjectEvents),
 		"ServiceRestrictSearchToExternalTeams":       reflect.ValueOf(config.ServiceRestrictSearchToExternalTeams),
 		"ServiceRootpath":                            reflect.ValueOf(config.ServiceRootpath),
 		"ServiceSecret":                              reflect.ValueOf(config.ServiceSecret),

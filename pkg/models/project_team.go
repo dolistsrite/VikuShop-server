@@ -169,6 +169,10 @@ func (tl *TeamProject) Delete(s *xorm.Session, a web.Auth) (err error) {
 		return ErrTeamDoesNotHaveAccessToProject{TeamID: tl.TeamID, ProjectID: tl.ProjectID}
 	}
 
+	if err = markProjectsAccessChange(s, tl.ProjectID); err != nil {
+		return err
+	}
+
 	// Delete the relation
 	_, err = s.Where("team_id = ?", tl.TeamID).
 		And("project_id = ?", tl.ProjectID).
