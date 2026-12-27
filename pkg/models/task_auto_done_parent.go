@@ -60,6 +60,28 @@ func autoCompleteParentTasks(s *xorm.Session, a web.Auth, subtask *Task, wasDone
 	return nil
 }
 
+// reopenParentForNewSubtask reopens a done parent task, and its done ancestors, when
+// service.autodoneparenttask is enabled and an open task becomes its subtask.
+func reopenParentForNewSubtask(s *xorm.Session, a web.Auth, rel *TaskRelation) error {
+	if !config.ServiceAutoDoneParentTask.GetBool() {
+		return nil
+	}
+
+	parentID, childID, isHierarchy := rel.hierarchyEdge()
+	if !isHierarchy {
+		return nil
+	}
+
+	child, err := GetTaskSimple(s, &Task{ID: childID})
+	if err != nil {
+		return err
+	}
+	if child.Done {
+		return nil
+	}
+	return syncParentTask(s, a, parentID, false)
+}
+
 func syncParentTask(s *xorm.Session, a web.Auth, parentID int64, subtaskDone bool) error {
 	parent, err := GetTaskSimple(s, &Task{ID: parentID})
 	if err != nil {

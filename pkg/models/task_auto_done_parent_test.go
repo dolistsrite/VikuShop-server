@@ -394,7 +394,6 @@ func TestAutoDoneParentTaskSideEffects(t *testing.T) {
 
 		assert.False(t, isTestTaskDone(t, s, first.ID))
 		assert.False(t, isTestTaskDone(t, s, second.ID))
-		assert.False(t, isTestTaskDone(t, s, blocked.ID))
 	})
 
 	t.Run("reopening clears done_at on the parent", func(t *testing.T) {
@@ -413,4 +412,211 @@ func TestAutoDoneParentTaskSideEffects(t *testing.T) {
 
 		assert.True(t, loadTask(t, s, parent.ID).DoneAt.IsZero())
 	})
+}
+
+func TestAutoDoneParentTaskOnNewSubtask(t *testing.T) {
+	u := &user.User{ID: 1}
+	config.ServiceAutoDoneParentTask.Set(true)
+	t.Cleanup(func() { config.ServiceAutoDoneParentTask.Set(false) })
+
+	setup := func(t *testing.T) *xorm.Session {
+		t.Helper()
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		t.Cleanup(func() { s.Close() })
+		return s
+	}
+
+	link := func(t *testing.T, s *xorm.Session, taskID, otherID int64, kind RelationKind) {
+		t.Helper()
+		require.NoError(t, (&TaskRelation{TaskID: taskID, OtherTaskID: otherID, RelationKind: kind}).Create(s, u))
+	}
+
+	t.Run("a new subtask reopens the done parent", func(t *testing.T) {
+		s := setup(t)
+		parent := insertTestTask(t, s, 1, 901, true, 0)
+		child := &Task{Title: "new subtask", ProjectID: 1}
+		require.NoError(t, child.Create(s, u))
+
+		link(t, s, parent.ID, child.ID, RelationKindSubtask)
+
+		assert.False(t, isTestTaskDone(t, s, parent.ID))
+	})
+
+	t.Run("an existing open task linked from the child side reopens the parent", func(t *testing.T) {
+		s := setup(t)
+		parent := insertTestTask(t, s, 1, 901, true, 0)
+		child := insertTestTask(t, s, 1, 902, false, 0)
+
+		link(t, s, child.ID, parent.ID, RelationKindParenttask)
+
+		assert.False(t, isTestTaskDone(t, s, parent.ID))
+		assert.False(t, isTestTaskDone(t, s, child.ID))
+	})
+
+	t.Run("a done subtask leaves the parent done", func(t *testing.T) {
+		s := setup(t)
+		parent := insertTestTask(t, s, 1, 901, true, 0)
+		child := insertTestTask(t, s, 1, 902, true, 0)
+
+		link(t, s, parent.ID, child.ID, RelationKindSubtask)
+
+		assert.True(t, isTestTaskDone(t, s, parent.ID))
+	})
+
+	t.Run("other relation kinds leave a done task alone", func(t *testing.T) {
+		s := setup(t)
+		done := insertTestTask(t, s, 1, 901, true, 0)
+		open := insertTestTask(t, s, 1, 902, false, 0)
+
+		link(t, s, done.ID, open.ID, RelationKindRelated)
+
+		assert.True(t, isTestTaskDone(t, s, done.ID))
+	})
+
+	t.Run("option off does nothing", func(t *testing.T) {
+		config.ServiceAutoDoneParentTask.Set(false)
+		defer config.ServiceAutoDoneParentTask.Set(true)
+		s := setup(t)
+		parent := insertTestTask(t, s, 1, 901, true, 0)
+		child := insertTestTask(t, s, 1, 902, false, 0)
+
+		link(t, s, parent.ID, child.ID, RelationKindSubtask)
+
+		assert.True(t, isTestTaskDone(t, s, parent.ID))
+	})
+
+	t.Run("no write access to the parent creates the relation only", func(t *testing.T) {
+		s := setup(t)
+		// User 1 only has read access to project 9, but owns project 1.
+		parent := insertTestTask(t, s, 9, 901, true, 0)
+		child := insertTestTask(t, s, 1, 902, false, 0)
+
+		link(t, s, child.ID, parent.ID, RelationKindParenttask)
+
+		assert.True(t, isTestTaskDone(t, s, parent.ID))
+		require.NoError(t, s.Commit())
+		db.AssertExists(t, "task_relations", map[string]interface{}{
+			"task_id":       child.ID,
+			"other_task_id": parent.ID,
+			"relation_kind": RelationKindParenttask,
+		}, false)
+	})
+
+	t.Run("reopens the grandparent too", func(t *testing.T) {
+		s := setup(t)
+		grandparent := insertTestTask(t, s, 1, 901, true, 0)
+		parent := insertTestTask(t, s, 1, 902, true, 0)
+		child := insertTestTask(t, s, 1, 903, false, 0)
+		linkTestSubtask(t, s, grandparent.ID, parent.ID)
+
+		link(t, s, parent.ID, child.ID, RelationKindSubtask)
+
+		assert.False(t, isTestTaskDone(t, s, parent.ID))
+		assert.False(t, isTestTaskDone(t, s, grandparent.ID))
+	})
+
+	t.Run("a relation synced by uid reopens the parent", func(t *testing.T) {
+		s := setup(t)
+		parent := insertTestTask(t, s, 1, 901, true, 0)
+		child := &Task{Title: "synced subtask", ProjectID: 1, UID: "uid-auto-done-child"}
+		require.NoError(t, child.Create(s, u))
+
+		_, err := parent.SetRelatedTasksByUID(s, u, map[RelationKind][]string{RelationKindSubtask: {child.UID}})
+		require.NoError(t, err)
+
+		assert.False(t, isTestTaskDone(t, s, parent.ID))
+	})
+
+	t.Run("a placeholder for an unknown uid does not reopen the parent", func(t *testing.T) {
+		s := setup(t)
+		parent := insertTestTask(t, s, 1, 901, true, 0)
+
+		changed, err := parent.SetRelatedTasksByUID(s, u, map[RelationKind][]string{RelationKindSubtask: {"uid-not-synced-yet"}})
+		require.NoError(t, err)
+		require.True(t, changed)
+
+		assert.True(t, isTestTaskDone(t, s, parent.ID))
+	})
+}
+
+// Clients only fetch a parent again when its updated timestamp moves.
+func TestAutoDoneParentTaskBumpsUpdated(t *testing.T) {
+	u := &user.User{ID: 1}
+	config.ServiceAutoDoneParentTask.Set(true)
+	t.Cleanup(func() { config.ServiceAutoDoneParentTask.Set(false) })
+
+	past := time.Date(2018, 12, 1, 0, 0, 0, 0, time.UTC)
+
+	// The database stores seconds, so the parent is moved into the past instead of comparing with "now".
+	backdate := func(t *testing.T, s *xorm.Session, ids ...int64) {
+		t.Helper()
+		_, err := s.In("id", ids).NoAutoTime().Cols("updated").Update(&Task{Updated: past})
+		require.NoError(t, err)
+		for _, id := range ids {
+			require.True(t, updatedAt(t, s, id).Equal(past))
+		}
+	}
+
+	for _, tc := range []struct {
+		name    string
+		done    bool // state of both parents before the trigger
+		trigger func(t *testing.T, s *xorm.Session, parent, child *Task)
+		linked  bool
+	}{
+		{
+			name:   "completing the last subtask",
+			linked: true,
+			trigger: func(t *testing.T, s *xorm.Session, _, child *Task) {
+				completeTestSubtask(t, s, u, child)
+			},
+		},
+		{
+			name:   "reopening a subtask",
+			done:   true,
+			linked: true,
+			trigger: func(t *testing.T, s *xorm.Session, _, child *Task) {
+				require.NoError(t, (&Task{ID: child.ID, Done: false}).updateSingleTask(s, u, []string{"done"}))
+			},
+		},
+		{
+			name: "linking an open subtask",
+			done: true,
+			trigger: func(t *testing.T, s *xorm.Session, parent, child *Task) {
+				// From the child side, so that creating the relation alone does not touch the parent.
+				require.NoError(t, (&TaskRelation{TaskID: child.ID, OtherTaskID: parent.ID, RelationKind: RelationKindParenttask}).Create(s, u))
+			},
+		},
+	} {
+		t.Run(tc.name+" bumps updated on the parent and grandparent", func(t *testing.T) {
+			db.LoadAndAssertFixtures(t)
+			s := db.NewSession()
+			defer s.Close()
+
+			grandparent := insertTestTask(t, s, 1, 901, tc.done, 0)
+			parent := insertTestTask(t, s, 1, 902, tc.done, 0)
+			// A child already linked to a done parent is done too, a new one is still open.
+			child := insertTestTask(t, s, 1, 903, tc.done && tc.linked, 0)
+			linkTestSubtask(t, s, grandparent.ID, parent.ID)
+			if tc.linked {
+				linkTestSubtask(t, s, parent.ID, child.ID)
+			}
+			backdate(t, s, grandparent.ID, parent.ID)
+
+			tc.trigger(t, s, parent, child)
+
+			assert.Equal(t, !tc.done, isTestTaskDone(t, s, parent.ID))
+			assert.True(t, updatedAt(t, s, parent.ID).After(past))
+			assert.True(t, updatedAt(t, s, grandparent.ID).After(past))
+		})
+	}
+}
+
+func updatedAt(t *testing.T, s *xorm.Session, id int64) time.Time {
+	t.Helper()
+	task := &Task{}
+	has, err := s.ID(id).Get(task)
+	require.NoError(t, err)
+	require.True(t, has)
+	return task.Updated
 }

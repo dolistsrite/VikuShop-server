@@ -97,6 +97,9 @@ type TaskRelation struct {
 	// The user who created this relation
 	CreatedBy *user.User `xorm:"-" json:"created_by" readOnly:"true" doc:"The user who created this relation."`
 
+	// Set when one end is a stand-in for a task which has not been synced yet, see SetRelatedTasksByUID.
+	linksPlaceholder bool
+
 	// A timestamp when this label was created. You cannot change this value.
 	Created time.Time `xorm:"created not null" json:"created" readOnly:"true" doc:"A timestamp when this relation was created. You cannot change this value."`
 
@@ -282,7 +285,14 @@ func (rel *TaskRelation) Create(s *xorm.Session, a web.Auth) error {
 	if err := rel.lockTasks(s, a); err != nil {
 		return err
 	}
-	return rel.create(s, a, true)
+	if err := rel.create(s, a, true); err != nil {
+		return err
+	}
+	// Not part of create(), which imports use: they keep the done state they bring along.
+	if rel.linksPlaceholder {
+		return nil
+	}
+	return reopenParentForNewSubtask(s, a, rel)
 }
 
 func (rel *TaskRelation) lockTasks(s *xorm.Session, a web.Auth) error {

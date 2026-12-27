@@ -81,7 +81,7 @@
                 {
                     "key": "autodoneparenttask",
                     "default_value": "false",
-                    "comment": "Automatically mark a task as done when all of its subtasks are done. Only applies if the user completing the last subtask can edit the parent task. Repeating parent tasks are never completed automatically. Reopening a subtask also reopens a done parent task. Manually reopening a parent task never completes it again. It only reacts to a subtask changing its done state: adding, deleting, unlinking or restoring subtasks does not trigger it. Open subtasks in archived or trashed projects block completing the parent."
+                    "comment": "Automatically mark a task as done when all of its subtasks are done. Only applies if the user completing the last subtask can edit the parent task. Repeating parent tasks are never completed automatically. Reopening a subtask also reopens a done parent task. Manually reopening a parent task never completes it again. Linking an open task as a subtask of a done parent reopens the parent, except during imports. Not covered: restoring a subtask from the trash, and deleting or unlinking the last open subtask, do not change the parent. Moving a subtask into or out of a Kanban done bucket does not trigger it either. Repeating subtasks never count as done. Open subtasks in archived or trashed projects block completing the parent."
                 },
                 {
                     "key": "enableregistration",
