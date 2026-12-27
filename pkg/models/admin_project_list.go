@@ -49,6 +49,10 @@ func ReassignProjectOwner(s *xorm.Session, doer *user.User, projectID, newOwnerI
 		return nil, ErrInvalidData{Message: "new owner is scheduled for deletion"}
 	}
 
+	if err = markProjectsAccessChange(s, p.ID); err != nil {
+		return nil, err
+	}
+
 	oldOwnerID := p.OwnerID
 	p.OwnerID = newOwnerID
 	if _, err := s.ID(p.ID).Cols("owner_id").Update(p); err != nil {

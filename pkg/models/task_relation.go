@@ -398,6 +398,9 @@ func (rel *TaskRelation) create(s *xorm.Session, a web.Auth, checkHierarchy bool
 	if err = touchTaskAndProject(s, &task); err != nil {
 		return err
 	}
+	if err = markTaskProjectChanged(s, rel.OtherTaskID); err != nil {
+		return err
+	}
 
 	events.DispatchOnCommit(s, &TaskRelationCreatedEvent{
 		Task:     &task,
@@ -635,6 +638,9 @@ func (rel *TaskRelation) Delete(s *xorm.Session, a web.Auth) error {
 	}
 
 	if err = touchTaskAndProject(s, &task); err != nil {
+		return err
+	}
+	if err = markTaskProjectChanged(s, rel.OtherTaskID); err != nil {
 		return err
 	}
 

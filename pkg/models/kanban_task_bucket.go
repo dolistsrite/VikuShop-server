@@ -275,6 +275,9 @@ func (b *TaskBucket) Update(s *xorm.Session, a web.Auth) (err error) {
 	if err != nil {
 		return err
 	}
+	if err = markTaskProjectChanged(s, b.TaskID); err != nil {
+		return err
+	}
 
 	if b.Task != nil {
 		events.DispatchOnCommit(s, &TaskUpdatedEvent{

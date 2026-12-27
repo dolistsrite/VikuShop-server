@@ -110,6 +110,9 @@ func assignOrCreateUserToTeams(s *xorm.Session, u *user.User, teamData []*Team, 
 		if err != nil {
 			return nil, err
 		}
+		if err = markTeamProjectsChanged(s, team.ID); err != nil {
+			return nil, err
+		}
 		events.DispatchOnCommit(s, &TeamMemberAddedEvent{Team: team, Member: u, Doer: u})
 	}
 
@@ -143,6 +146,10 @@ func removeUserFromAllTeamsForThisIssuer(s *xorm.Session, u *user.User, issuer s
 func removeUserFromTeams(s *xorm.Session, u *user.User, teamIDs []int64) error {
 	if len(teamIDs) == 0 {
 		return nil
+	}
+
+	if err := markTeamProjectsAccessChange(s, teamIDs...); err != nil {
+		return err
 	}
 
 	_, err := s.

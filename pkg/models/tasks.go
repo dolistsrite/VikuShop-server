@@ -1598,6 +1598,9 @@ func (t *Task) updateSingleTaskInViews(s *xorm.Session, a web.Auth, fields []str
 
 	// If the task is being moved between projects, make sure to move the bucket + index as well
 	if t.ProjectID != 0 && ot.ProjectID != t.ProjectID {
+		// the new project is marked through updateProjectLastUpdated
+		markProjectsChanged(s, ot.ProjectID)
+
 		// Another task may already hold this retired address; the latest holder wins.
 		alias := &TaskIndexAlias{ProjectID: ot.ProjectID, Index: ot.Index}
 		has, err := s.Get(alias)

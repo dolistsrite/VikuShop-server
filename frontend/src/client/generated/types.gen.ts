@@ -4314,6 +4314,10 @@ export type VikunjaInfos = {
      */
     public_teams_enabled?: boolean;
     /**
+     * Whether websocket clients can subscribe to project.changed.
+     */
+    realtime_project_events_enabled?: boolean;
+    /**
      * Whether task attachments are enabled.
      */
     task_attachments_enabled?: boolean;
@@ -6274,6 +6278,10 @@ export type VikunjaInfosWritable = {
      * Whether public teams are enabled.
      */
     public_teams_enabled?: boolean;
+    /**
+     * Whether websocket clients can subscribe to project.changed.
+     */
+    realtime_project_events_enabled?: boolean;
     /**
      * Whether task attachments are enabled.
      */

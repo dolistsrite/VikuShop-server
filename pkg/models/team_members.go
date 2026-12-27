@@ -68,6 +68,9 @@ func (tm *TeamMember) Create(s *xorm.Session, a web.Auth) (err error) {
 	if err != nil {
 		return err
 	}
+	if err = markTeamProjectsChanged(s, tm.TeamID); err != nil {
+		return err
+	}
 
 	events.DispatchOnCommit(s, &TeamMemberAddedEvent{
 		Team:   team,
@@ -113,6 +116,10 @@ func (tm *TeamMember) Delete(s *xorm.Session, a web.Auth) (err error) {
 		return
 	}
 	tm.UserID = user.ID
+
+	if err = markTeamProjectsAccessChange(s, tm.TeamID); err != nil {
+		return err
+	}
 
 	deleted, err := s.Where("team_id = ? AND user_id = ?", tm.TeamID, tm.UserID).Delete(&TeamMember{})
 	if err != nil {

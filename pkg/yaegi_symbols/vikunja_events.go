@@ -19,6 +19,7 @@ func init() {
 		"CountDispatchedEvents":      reflect.ValueOf(events.CountDispatchedEvents),
 		"Dispatch":                   reflect.ValueOf(events.Dispatch),
 		"DispatchOnCommit":           reflect.ValueOf(events.DispatchOnCommit),
+		"DispatchOnCommitMerged":     reflect.ValueOf(events.DispatchOnCommitMerged),
 		"DispatchPending":            reflect.ValueOf(events.DispatchPending),
 		"DispatchWithContext":        reflect.ValueOf(events.DispatchWithContext),
 		"Fake":                       reflect.ValueOf(events.Fake),
@@ -39,13 +40,15 @@ func init() {
 		"WithRequestMeta":            reflect.ValueOf(events.WithRequestMeta),
 
 		// type definitions
-		"Event":       reflect.ValueOf((*events.Event)(nil)),
-		"Listener":    reflect.ValueOf((*events.Listener)(nil)),
-		"RequestMeta": reflect.ValueOf((*events.RequestMeta)(nil)),
+		"Event":          reflect.ValueOf((*events.Event)(nil)),
+		"Listener":       reflect.ValueOf((*events.Listener)(nil)),
+		"MergeableEvent": reflect.ValueOf((*events.MergeableEvent)(nil)),
+		"RequestMeta":    reflect.ValueOf((*events.RequestMeta)(nil)),
 
 		// interface wrapper definitions
-		"_Event":    reflect.ValueOf((*_code_vikunja_io_api_pkg_events_Event)(nil)),
-		"_Listener": reflect.ValueOf((*_code_vikunja_io_api_pkg_events_Listener)(nil)),
+		"_Event":          reflect.ValueOf((*_code_vikunja_io_api_pkg_events_Event)(nil)),
+		"_Listener":       reflect.ValueOf((*_code_vikunja_io_api_pkg_events_Listener)(nil)),
+		"_MergeableEvent": reflect.ValueOf((*_code_vikunja_io_api_pkg_events_MergeableEvent)(nil)),
 	}
 }
 
@@ -68,3 +71,13 @@ func (W _code_vikunja_io_api_pkg_events_Listener) Handle(msg *message.Message) e
 	return W.WHandle(msg)
 }
 func (W _code_vikunja_io_api_pkg_events_Listener) Name() string { return W.WName() }
+
+// _code_vikunja_io_api_pkg_events_MergeableEvent is an interface wrapper for MergeableEvent type
+type _code_vikunja_io_api_pkg_events_MergeableEvent struct {
+	IValue interface{}
+	WMerge func(other events.Event)
+	WName  func() string
+}
+
+func (W _code_vikunja_io_api_pkg_events_MergeableEvent) Merge(other events.Event) { W.WMerge(other) }
+func (W _code_vikunja_io_api_pkg_events_MergeableEvent) Name() string             { return W.WName() }

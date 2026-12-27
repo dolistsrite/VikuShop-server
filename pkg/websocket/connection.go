@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/log"
 	"code.vikunja.io/api/pkg/modules/auth"
 
@@ -342,5 +343,8 @@ var validEvents = map[string]bool{
 }
 
 func isValidEvent(event string) bool {
+	if event == projectChangedEvent {
+		return config.ServiceRealtimeProjectEvents.GetBool()
+	}
 	return validEvents[event]
 }

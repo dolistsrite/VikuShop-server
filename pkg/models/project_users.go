@@ -160,6 +160,10 @@ func (lu *ProjectUser) Delete(s *xorm.Session, a web.Auth) (err error) {
 		return ErrUserDoesNotHaveAccessToProject{ProjectID: lu.ProjectID, UserID: lu.UserID}
 	}
 
+	if err = markProjectsAccessChange(s, lu.ProjectID); err != nil {
+		return err
+	}
+
 	_, err = s.
 		Where("user_id = ? AND project_id = ?", lu.UserID, lu.ProjectID).
 		Delete(&ProjectUser{})

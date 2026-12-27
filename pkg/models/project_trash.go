@@ -92,6 +92,7 @@ func trashProject(s *xorm.Session, project *Project, a web.Auth) error {
 		return err
 	}
 
+	markProjectsChanged(s, ids...)
 	for _, p := range projects {
 		events.DispatchOnCommit(s, &ProjectDeletedEvent{
 			Project: p,
@@ -132,6 +133,15 @@ func hardDeleteProjectInViews(s *xorm.Session, p *Project, doer *user.User, view
 		Cols("ancestor_id").
 		Find(&ancestorIDs)
 	if err != nil {
+		return err
+	}
+	// Once, for the whole subtree: the shares are gone after this.
+	subtree := []int64{}
+	err = s.Table(&ProjectAncestor{}).Where(builder.Eq{"ancestor_id": p.ID}).Cols("project_id").Find(&subtree)
+	if err != nil {
+		return err
+	}
+	if err = markProjectsAccessChange(s, subtree...); err != nil {
 		return err
 	}
 	return hardDeleteProjectTree(s, p, doer, ancestorIDs, views)
@@ -454,6 +464,7 @@ func (p *Project) Restore(s *xorm.Session, a web.Auth) error {
 	if err = s.In("id", ids).Find(&restored); err != nil {
 		return err
 	}
+	markProjectsChanged(s, ids...)
 	doer := doerFromAuth(s, a)
 	for _, project := range restored {
 		events.DispatchOnCommit(s, &ProjectRestoredEvent{

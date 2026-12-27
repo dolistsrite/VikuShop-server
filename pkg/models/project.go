@@ -1164,6 +1164,7 @@ func CreateProject(s *xorm.Session, project *Project, auth web.Auth, createBackl
 		}
 	}
 
+	markProjectsChanged(s, project.ID)
 	events.DispatchOnCommit(s, &ProjectCreatedEvent{
 		Project: project,
 		Doer:    doerFromAuth(s, auth),
@@ -1395,6 +1396,7 @@ func UpdateProject(s *xorm.Session, project *Project, auth web.Auth, updateProje
 		}
 	}
 
+	markProjectsChanged(s, project.ID)
 	events.DispatchOnCommit(s, &ProjectUpdatedEvent{
 		Project: project,
 		Doer:    doerFromAuth(s, auth),
@@ -1503,6 +1505,7 @@ func (p *Project) Update(s *xorm.Session, a web.Auth) (err error) {
 }
 
 func updateProjectLastUpdated(s *xorm.Session, project *Project) error {
+	markProjectsChanged(s, project.ID)
 	_, err := s.ID(project.ID).Cols("updated").Update(project)
 	return err
 }
@@ -1647,6 +1650,7 @@ func SetArchiveStateForProjectDescendants(s *xorm.Session, parentProjectID int64
 	if len(descendantIDs) == 0 {
 		return nil
 	}
+	markProjectsChanged(s, descendantIDs...)
 
 	for chunk := range slices.Chunk(descendantIDs, archiveStateUpdateBatch) {
 		_, err = s.In("id", chunk).

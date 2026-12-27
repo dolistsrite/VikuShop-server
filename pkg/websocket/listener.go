@@ -19,6 +19,7 @@ package websocket
 import (
 	"encoding/json"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/license"
@@ -149,4 +150,13 @@ func RegisterListeners() {
 	events.RegisterListener((&models.TimeEntryUpdatedEvent{}).Name(), &TimeEntryListener{wsEvent: "timer.updated"})
 	events.RegisterListener((&models.TimeEntryDeletedEvent{}).Name(), &TimeEntryListener{wsEvent: "timer.deleted"})
 	events.RegisterListener((&models.SessionsRevokedEvent{}).Name(), &SessionsRevokedListener{})
+	if config.ServiceRealtimeProjectEvents.GetBool() {
+		events.RegisterListener((&models.ProjectsChangedEvent{}).Name(), &ProjectChangedListener{})
+		models.SetProjectChangedSubscribers(func() []int64 {
+			if h := GetHub(); h != nil {
+				return h.SubscribedUserIDs(projectChangedEvent)
+			}
+			return nil
+		})
+	}
 }
