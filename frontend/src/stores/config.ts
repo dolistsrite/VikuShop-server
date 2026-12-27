@@ -109,6 +109,7 @@ function defaultConfig(): ConfigState {
 		max_subtask_depth: 0,
 		writers_can_edit_comments_enabled: false,
 		realtime_project_events_enabled: false,
+		leave_shared_projects_enabled: false,
 	}
 }
 
