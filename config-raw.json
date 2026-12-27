@@ -89,6 +89,11 @@
                     "comment": "Automatically mark a task as done when all of its subtasks are done. In every case the parent only changes if the acting user can edit it. Repeating parent tasks are never completed automatically. Reopening a subtask also reopens a done parent task. Manually reopening a parent task never completes it again. Linking an open task as a subtask of a done parent reopens the parent, except during imports and for CalDAV placeholders created in the same sync. Not covered: restoring a subtask from the trash, and deleting or unlinking the last open subtask, do not change the parent. Moving a subtask into or out of a Kanban done bucket does not trigger it either. Repeating subtasks never count as done. Open subtasks in archived or trashed projects block completing the parent. If a Kanban bucket the parent would move into is at its limit (the done bucket, or the default bucket when reopening), the parent stays unchanged; completing, reopening or linking the subtask still succeeds."
                 },
                 {
+                    "key": "allowleavingsharedprojects",
+                    "default_value": "false",
+                    "comment": "If enabled, users can remove their own direct share of a project, leaving it, without being an admin of it. Access through a team or a parent project is not affected. A user who loses access by leaving has their own webhooks there deleted, as when an admin removes them. Link shares they created are kept. Link share users cannot leave."
+                },
+                {
                     "key": "enableregistration",
                     "default_value": "true",
                     "comment": "Whether to let new users registering themselves or not"

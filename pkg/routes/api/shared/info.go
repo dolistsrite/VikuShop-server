@@ -65,6 +65,8 @@ type VikunjaInfos struct {
 	MaxSubtaskDepth  int  `json:"max_subtask_depth" doc:"The maximum subtask nesting depth allowed on this instance. 0 means unlimited; 1 means subtasks cannot have subtasks of their own."`
 
 	RealtimeProjectEventsEnabled bool `json:"realtime_project_events_enabled" doc:"Whether websocket clients can subscribe to project.changed."`
+
+	LeaveSharedProjectsEnabled bool `json:"leave_shared_projects_enabled" doc:"Whether users may remove their own share of a project without being its admin."`
 }
 
 // AuthInfo describes the authentication methods enabled on this instance.
@@ -191,6 +193,7 @@ func BuildInfo() VikunjaInfos {
 	}
 
 	info.RealtimeProjectEventsEnabled = config.ServiceRealtimeProjectEvents.GetBool()
+	info.LeaveSharedProjectsEnabled = config.ServiceAllowLeavingSharedProjects.GetBool()
 
 	providers, err := openid.GetAllProviders()
 	if err != nil {

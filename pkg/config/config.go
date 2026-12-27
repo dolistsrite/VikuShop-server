@@ -63,6 +63,7 @@ const (
 	ServiceMotd                           Key = `service.motd`
 	ServiceEnableLinkSharing              Key = `service.enablelinksharing`
 	ServiceAutoDoneParentTask             Key = `service.autodoneparenttask`
+	ServiceAllowLeavingSharedProjects     Key = `service.allowleavingsharedprojects`
 	ServiceEnableRegistration             Key = `service.enableregistration`
 	ServiceEnableTaskAttachments          Key = `service.enabletaskattachments`
 	ServiceTimeZone                       Key = `service.timezone`
@@ -404,6 +405,7 @@ func initDefaultConfig() {
 	ServiceMotd.setDefault("")
 	ServiceEnableLinkSharing.setDefault(true)
 	ServiceAutoDoneParentTask.setDefault(false)
+	ServiceAllowLeavingSharedProjects.setDefault(false)
 	ServiceEnableRegistration.setDefault(true)
 	ServiceEnableTaskAttachments.setDefault(true)
 	ServiceTimeZone.setDefault("GMT")
