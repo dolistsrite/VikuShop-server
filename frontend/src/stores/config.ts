@@ -106,6 +106,7 @@ function defaultConfig(): ConfigState {
 		allow_icon_changes: true,
 		enabled_pro_features: [],
 		concurrent_writes: false,
+		leave_shared_projects_enabled: false,
 	}
 }
 
