@@ -107,6 +107,7 @@ function defaultConfig(): ConfigState {
 		enabled_pro_features: [],
 		concurrent_writes: false,
 		max_subtask_depth: 0,
+		realtime_project_events_enabled: false,
 	}
 }
 
