@@ -743,7 +743,12 @@ func addRelatedTasksToTasks(s *xorm.Session, taskIDs []int64, taskMap map[int64]
 	}
 
 	// NOTE: while it certainly be possible to run this function on	fullRelatedTasks again, we don't do this for performance reasons.
+	appendRelatedTasks(taskMap, relatedTasks, fullRelatedTasks, taskFavorites)
+	return
+}
 
+// appendRelatedTasks puts a copy of each related task found in fullRelatedTasks into the task it is related to.
+func appendRelatedTasks(taskMap map[int64]*Task, relatedTasks []*TaskRelation, fullRelatedTasks map[int64]*Task, taskFavorites map[int64]bool) {
 	// Go through all task relations and put them into the task objects
 	for _, rt := range relatedTasks {
 		_, has := fullRelatedTasks[rt.OtherTaskID]
@@ -756,7 +761,7 @@ func addRelatedTasksToTasks(s *xorm.Session, taskIDs []int64, taskMap map[int64]
 		// We're duplicating the other task to avoid cycles as these can't be represented properly in json
 		// and would thus fail with an error.
 		otherTask := &Task{}
-		err = copier.Copy(otherTask, fullRelatedTasks[rt.OtherTaskID])
+		err := copier.Copy(otherTask, fullRelatedTasks[rt.OtherTaskID])
 		if err != nil {
 			log.Errorf("Could not duplicate task object: %v", err)
 			continue
@@ -764,8 +769,6 @@ func addRelatedTasksToTasks(s *xorm.Session, taskIDs []int64, taskMap map[int64]
 		otherTask.RelatedTasks = nil
 		taskMap[rt.TaskID].RelatedTasks[rt.RelationKind] = append(taskMap[rt.TaskID].RelatedTasks[rt.RelationKind], otherTask)
 	}
-
-	return
 }
 
 func addBucketsToTasks(s *xorm.Session, a web.Auth, taskIDs []int64, taskMap map[int64]*Task) (err error) {

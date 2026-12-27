@@ -541,6 +541,107 @@ func TestGetTrashedTasks(t *testing.T) {
 	})
 }
 
+// relatedIDs maps the ids of the related tasks to whether they are in the trash.
+func relatedIDs(tasks RelatedTaskMap, kind RelationKind) map[int64]bool {
+	ids := map[int64]bool{}
+	for _, task := range tasks[kind] {
+		ids[task.ID] = !task.DeletedAt.IsZero()
+	}
+	return ids
+}
+
+func TestGetTrashedTasks_RelatedTasks(t *testing.T) {
+	u1 := &user.User{ID: 1}
+
+	relate := func(t *testing.T, taskID, otherID int64, kind RelationKind) {
+		s := db.NewSession()
+		defer s.Close()
+		_, err := s.Insert(&TaskRelation{TaskID: taskID, OtherTaskID: otherID, RelationKind: kind, CreatedByID: 1})
+		require.NoError(t, err)
+		require.NoError(t, s.Commit())
+	}
+	setDeleted := func(t *testing.T, taskID int64, deletedAt time.Time) {
+		setTaskColumnsForTest(t, taskID, map[string]any{"deleted_at": deletedAt})
+	}
+	trash := func(t *testing.T, page, perPage int) map[int64]*TrashedTask {
+		s := db.NewSession()
+		defer s.Close()
+		tasks, _, err := GetTrashedTasks(s, u1, page, perPage)
+		require.NoError(t, err)
+		byID := map[int64]*TrashedTask{}
+		for _, task := range tasks {
+			byID[task.ID] = task
+		}
+		return byID
+	}
+
+	t.Run("parent and subtask both in the trash", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		relate(t, 2, 3, RelationKindSubtask)
+		relate(t, 3, 2, RelationKindParenttask)
+		setDeleted(t, 2, time.Now())
+		setDeleted(t, 3, time.Now())
+
+		tasks := trash(t, 1, 50)
+
+		assert.Equal(t, map[int64]bool{3: true}, relatedIDs(tasks[2].RelatedTasks, RelationKindSubtask))
+		assert.Equal(t, map[int64]bool{2: true}, relatedIDs(tasks[3].RelatedTasks, RelationKindParenttask))
+	})
+	t.Run("related task on another page", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		relate(t, 2, 3, RelationKindSubtask)
+		setDeleted(t, 2, time.Now())
+		setDeleted(t, 3, time.Now().Add(-time.Hour))
+
+		tasks := trash(t, 1, 1)
+
+		require.Contains(t, tasks, int64(2))
+		require.NotContains(t, tasks, int64(3))
+		assert.Equal(t, map[int64]bool{3: true}, relatedIDs(tasks[2].RelatedTasks, RelationKindSubtask))
+	})
+	t.Run("live and trashed subtasks", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		relate(t, 2, 3, RelationKindSubtask)
+		relate(t, 2, 4, RelationKindSubtask)
+		setDeleted(t, 2, time.Now())
+		setDeleted(t, 4, time.Now())
+
+		tasks := trash(t, 1, 50)
+
+		related := relatedIDs(tasks[2].RelatedTasks, RelationKindSubtask)
+		assert.Equal(t, map[int64]bool{3: false, 4: true}, related)
+	})
+	// Only what the user would see in their own trash.
+	t.Run("trashed tasks outside the own trash stay hidden", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		// 13: no access, 32: read access only, 36: archived project
+		for _, hidden := range []int64{13, 32, 36} {
+			relate(t, 2, hidden, RelationKindRelated)
+			setDeleted(t, hidden, time.Now())
+		}
+		setDeleted(t, 2, time.Now())
+
+		tasks := trash(t, 1, 50)
+
+		assert.Empty(t, tasks[2].RelatedTasks[RelationKindRelated])
+		for _, hidden := range []int64{13, 32, 36} {
+			assert.NotContains(t, tasks, hidden)
+		}
+	})
+	t.Run("live tasks do not show trashed relations", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		relate(t, 2, 3, RelationKindSubtask)
+		setDeleted(t, 3, time.Now())
+
+		s := db.NewSession()
+		defer s.Close()
+		parent := &Task{ID: 2}
+		require.NoError(t, parent.ReadOne(s, u1))
+
+		assert.NotContains(t, relatedIDs(parent.RelatedTasks, RelationKindSubtask), int64(3))
+	})
+}
+
 func TestTask_DeletePermanently(t *testing.T) {
 	t.Run("owner purges a trashed task", func(t *testing.T) {
 		db.LoadAndAssertFixtures(t)
