@@ -136,12 +136,7 @@ func hardDeleteProjectInViews(s *xorm.Session, p *Project, doer *user.User, view
 		return err
 	}
 	// Once, for the whole subtree: the shares are gone after this.
-	subtree := []int64{}
-	err = s.Table(&ProjectAncestor{}).Where(builder.Eq{"ancestor_id": p.ID}).Cols("project_id").Find(&subtree)
-	if err != nil {
-		return err
-	}
-	if err = markProjectsAccessChange(s, subtree...); err != nil {
+	if err = markProjectSubtreeAccessChange(s, p.ID); err != nil {
 		return err
 	}
 	return hardDeleteProjectTree(s, p, doer, ancestorIDs, views)

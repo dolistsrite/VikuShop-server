@@ -66,7 +66,7 @@
                 {
                     "key": "realtimeprojectevents",
                     "default_value": "false",
-                    "comment": "If enabled, websocket clients can subscribe to project.changed, which only carries the id of a project the user can read (or just lost access to) whenever something in it changed. Only clients connected to the same instance are notified."
+                    "comment": "If enabled, websocket clients can subscribe to project.changed, which only carries the id of a project the user can read (or just lost access to) whenever something in it changed. Sharing, revoking a share and moving a project under another parent only report that project, not the sub-projects which inherit its access. Only clients connected to the same instance are notified."
                 },
                 {
                     "key": "enablecaldav",

@@ -17,6 +17,7 @@
 package models
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -102,6 +103,19 @@ func markProjectsAccessChange(s *xorm.Session, projectIDs ...int64) error {
 	return nil
 }
 
+// markProjectSubtreeAccessChange is markProjectsAccessChange for a project and everything below it.
+func markProjectSubtreeAccessChange(s *xorm.Session, projectID int64) error {
+	if !config.ServiceRealtimeProjectEvents.GetBool() {
+		return nil
+	}
+	subtree := []int64{}
+	err := s.Table("project_ancestors").Cols("project_id").Where("ancestor_id = ?", projectID).Find(&subtree)
+	if err != nil {
+		return err
+	}
+	return markProjectsAccessChange(s, subtree...)
+}
+
 func markTeamProjectsChanged(s *xorm.Session, teamIDs ...int64) error {
 	if !config.ServiceRealtimeProjectEvents.GetBool() {
 		return nil
@@ -160,11 +174,11 @@ func GetProjectReaders(s *xorm.Session, projectIDs, userIDs []int64) (map[int64]
 		" WHERE " + projectIn + " AND p.owner_id" + userIn +
 		" UNION SELECT pa.project_id, up.user_id FROM project_ancestors pa" +
 		" INNER JOIN users_projects up ON up.project_id = pa.ancestor_id" +
-		" WHERE " + projectIn + " AND up.user_id" + userIn +
+		" WHERE " + projectIn + " AND up.user_id" + userIn + validGrant("up.permission") +
 		" UNION SELECT pa.project_id, tm.user_id FROM project_ancestors pa" +
 		" INNER JOIN team_projects tp ON tp.project_id = pa.ancestor_id" +
 		" INNER JOIN team_members tm ON tm.team_id = tp.team_id" +
-		" WHERE " + projectIn + " AND tm.user_id" + userIn
+		" WHERE " + projectIn + " AND tm.user_id" + userIn + validGrant("tp.permission")
 
 	args := make([]any, 0, 3*(len(projectIDs)+len(userIDs)))
 	for range 3 {
@@ -188,6 +202,11 @@ func GetProjectReaders(s *xorm.Session, projectIDs, userIDs []int64) (map[int64]
 		readers[row.ProjectID] = append(readers[row.ProjectID], row.UserID)
 	}
 	return readers, nil
+}
+
+// validGrant leaves out grants outside the permission enum, which give no access (see getProjectAccess).
+func validGrant(column string) string {
+	return fmt.Sprintf(" AND %s BETWEEN %d AND %d", column, PermissionRead, PermissionAdmin)
 }
 
 func placeholders(n int) string {
