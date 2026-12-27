@@ -76,7 +76,7 @@
                 {
                     "key": "notifyonprojectshare",
                     "default_value": "false",
-                    "comment": "If enabled, users get a project.shared notification when a project is shared with them directly or with a team they are a member of. If someone other than the owner shares the project, the owner gets one too, naming the user or team it was shared with. The user who shared the project is never notified. No second notification is created while the recipient still has an unread one about the same project and the same user or team. Duplicating a project with its shares, inheriting access through a parent project and joining a team which already has access do not notify. Like other notifications, it is also sent by mail if the mailer is enabled."
+                    "comment": "If enabled, users get a project.shared notification when a project is shared with them directly or with a team they are a member of. If someone other than the owner shares the project, the owner gets one too, naming the user or team it was shared with. The user who shared the project is never notified. An invitee gets no second notification while they still have an unread one about the same project; the owner gets none while they still have an unread one about the same project and the same user or team. Duplicating a project with its shares, inheriting access through a parent project and joining a team which already has access do not notify. Like other notifications, it is also sent by mail if the mailer is enabled."
                 },
                 {
                     "key": "enableregistration",
