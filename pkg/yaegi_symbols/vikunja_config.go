@@ -211,6 +211,7 @@ func init() {
 		"ServiceTrustedProxies":                      reflect.ValueOf(config.ServiceTrustedProxies),
 		"ServiceUnixSocket":                          reflect.ValueOf(config.ServiceUnixSocket),
 		"ServiceUnixSocketMode":                      reflect.ValueOf(config.ServiceUnixSocketMode),
+		"ServiceWritersCanEditComments":              reflect.ValueOf(config.ServiceWritersCanEditComments),
 		"SetConfigFile":                              reflect.ValueOf(config.SetConfigFile),
 		"SetMaxFileSizeMBytesFromString":             reflect.ValueOf(config.SetMaxFileSizeMBytesFromString),
 		"WebhooksAllowNonRoutableIPs":                reflect.ValueOf(config.WebhooksAllowNonRoutableIPs),

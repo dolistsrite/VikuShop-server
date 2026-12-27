@@ -67,6 +67,7 @@ const (
 	ServiceNotifyOnProjectShare           Key = `service.notifyonprojectshare`
 	ServiceEnableRegistration             Key = `service.enableregistration`
 	ServiceEnableTaskAttachments          Key = `service.enabletaskattachments`
+	ServiceWritersCanEditComments         Key = `service.writerscaneditcomments`
 	ServiceTimeZone                       Key = `service.timezone`
 	ServiceEnableTaskComments             Key = `service.enabletaskcomments`
 	ServiceEnableTotp                     Key = `service.enabletotp`
@@ -410,6 +411,7 @@ func initDefaultConfig() {
 	ServiceNotifyOnProjectShare.setDefault(false)
 	ServiceEnableRegistration.setDefault(true)
 	ServiceEnableTaskAttachments.setDefault(true)
+	ServiceWritersCanEditComments.setDefault(false)
 	ServiceTimeZone.setDefault("GMT")
 	ServiceEnableTaskComments.setDefault(true)
 	ServiceEnableTotp.setDefault(true)

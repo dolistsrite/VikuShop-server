@@ -67,6 +67,8 @@ type VikunjaInfos struct {
 	RealtimeProjectEventsEnabled bool `json:"realtime_project_events_enabled" doc:"Whether websocket clients can subscribe to project.changed."`
 
 	LeaveSharedProjectsEnabled bool `json:"leave_shared_projects_enabled" doc:"Whether users may remove their own share of a project without being its admin."`
+
+	WritersCanEditCommentsEnabled bool `json:"writers_can_edit_comments_enabled" doc:"Whether users with write access to a task may edit and delete the comments of others on it. Link shares may not."`
 }
 
 // AuthInfo describes the authentication methods enabled on this instance.
@@ -194,6 +196,7 @@ func BuildInfo() VikunjaInfos {
 
 	info.RealtimeProjectEventsEnabled = config.ServiceRealtimeProjectEvents.GetBool()
 	info.LeaveSharedProjectsEnabled = config.ServiceAllowLeavingSharedProjects.GetBool()
+	info.WritersCanEditCommentsEnabled = config.ServiceWritersCanEditComments.GetBool()
 
 	providers, err := openid.GetAllProviders()
 	if err != nil {

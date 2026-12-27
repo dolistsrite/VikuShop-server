@@ -107,6 +107,7 @@ function defaultConfig(): ConfigState {
 		enabled_pro_features: [],
 		concurrent_writes: false,
 		max_subtask_depth: 0,
+		writers_can_edit_comments_enabled: false,
 	}
 }
 

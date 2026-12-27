@@ -17,6 +17,7 @@
 package models
 
 import (
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/web"
 	"xorm.io/xorm"
 )
@@ -46,7 +47,13 @@ func (tc *TaskComment) canUserModifyTaskComment(s *xorm.Session, a web.Auth) (bo
 		return false, err
 	}
 
-	return a.GetID() == savedComment.AuthorID, nil
+	if a.GetID() == savedComment.AuthorID {
+		return true, nil
+	}
+
+	// Link shares have no identity, they stay limited to their own comments.
+	_, isLinkShare := a.(*LinkSharing)
+	return config.ServiceWritersCanEditComments.GetBool() && !isLinkShare, nil
 }
 
 // CanDelete checks if a user can delete a comment

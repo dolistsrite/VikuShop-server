@@ -119,6 +119,11 @@
                     "comment": "Whether task comments should be enabled or not"
                 },
                 {
+                    "key": "writerscaneditcomments",
+                    "default_value": "false",
+                    "comment": "If enabled, everyone with write access to a task can edit and delete all comments on it, not only their own. The comment keeps its original author. Link share users stay limited to their own comments."
+                },
+                {
                     "key": "enabletotp",
                     "default_value": "true",
                     "comment": "Whether totp is enabled. In most cases you want to leave that enabled."
