@@ -75,7 +75,7 @@ func RegisterTaskCommentRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID: "task-comments-update",
 		Summary:     "Update a comment of a task",
-		Description: "Replaces a comment's text. The comment must belong to the task in the path, and only its author may update it. Use PATCH for a partial update.",
+		Description: "Replaces a comment's text. The comment must belong to the task in the path, and only its author may update it; if writers_can_edit_comments_enabled is set in /info, everyone with write access to the task may too, except link shares. Use PATCH for a partial update.",
 		Method:      http.MethodPut,
 		Path:        "/tasks/{task}/comments/{commentid}",
 		Tags:        tags,
@@ -84,7 +84,7 @@ func RegisterTaskCommentRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID: "task-comments-delete",
 		Summary:     "Delete a comment of a task",
-		Description: "Deletes a comment of a task. The comment must belong to the task in the path, and only its author may delete it.",
+		Description: "Deletes a comment of a task. The comment must belong to the task in the path, and only its author may delete it; if writers_can_edit_comments_enabled is set in /info, everyone with write access to the task may too, except link shares.",
 		Method:      http.MethodDelete,
 		Path:        "/tasks/{task}/comments/{commentid}",
 		Tags:        tags,
@@ -120,8 +120,8 @@ func taskCommentsList(ctx context.Context, in *struct {
 type taskCommentReadBody struct {
 	models.TaskComment
 	// Reports the parent task's permission, not the comment's: TaskComment.CanRead
-	// delegates to Task.CanRead, but edit/delete also require being the author.
-	MaxPermission models.Permission `json:"max_permission" readOnly:"true" doc:"The maximum permission the requesting user has on this comment's parent task (0=read, 1=read/write, 2=admin). Editing or deleting a comment also requires being its author, so this can over-state what the user may do to the comment."`
+	// delegates to Task.CanRead, but edit/delete may also require being the author.
+	MaxPermission models.Permission `json:"max_permission" readOnly:"true" doc:"The maximum permission the requesting user has on this comment's parent task (0=read, 1=read/write, 2=admin). Unless writers_can_edit_comments_enabled is set in /info, editing or deleting a comment also requires being its author, so this can over-state what the user may do to the comment."`
 }
 
 func taskCommentsRead(ctx context.Context, in *struct {

@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"testing"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/user"
@@ -243,6 +244,36 @@ func TestTaskComment_Update(t *testing.T) {
 		require.NoError(t, err)
 		assert.False(t, can)
 	})
+}
+
+// The permission methods must hold on their own, without the write check in Update and Delete.
+func TestTaskComment_CanModifyWithWritersSwitch(t *testing.T) {
+	previous := config.ServiceWritersCanEditComments.GetBool()
+	config.ServiceWritersCanEditComments.Set(true)
+	t.Cleanup(func() { config.ServiceWritersCanEditComments.Set(previous) })
+
+	for name, c := range map[string]struct {
+		taskID, commentID int64
+		allowed           bool
+	}{
+		"write share": {16, 4, true},
+		"read share":  {15, 3, false},
+		"no access":   {14, 2, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			db.LoadAndAssertFixtures(t)
+			s := db.NewSession()
+			defer s.Close()
+
+			tc := &TaskComment{ID: c.commentID, TaskID: c.taskID}
+			canUpdate, err := tc.CanUpdate(s, &user.User{ID: 1})
+			require.NoError(t, err)
+			assert.Equal(t, c.allowed, canUpdate)
+			canDelete, err := tc.CanDelete(s, &user.User{ID: 1})
+			require.NoError(t, err)
+			assert.Equal(t, c.allowed, canDelete)
+		})
+	}
 }
 
 func TestTaskComment_ReadOne(t *testing.T) {

@@ -3000,7 +3000,7 @@ export const taskCommentsCreate = <ThrowOnError extends boolean = true>(options:
 /**
  * Delete a comment of a task
  *
- * Deletes a comment of a task. The comment must belong to the task in the path, and only its author may delete it.
+ * Deletes a comment of a task. The comment must belong to the task in the path, and only its author may delete it; if writers_can_edit_comments_enabled is set in /info, everyone with write access to the task may too, except link shares.
  */
 export const taskCommentsDelete = <ThrowOnError extends boolean = true>(options: Options<TaskCommentsDeleteData, ThrowOnError>): RequestResult<TaskCommentsDeleteResponses, TaskCommentsDeleteErrors, ThrowOnError> => (options.client ?? client).delete<TaskCommentsDeleteResponses, TaskCommentsDeleteErrors, ThrowOnError>({
     security: [{
@@ -3061,7 +3061,7 @@ export const patchTaskCommentsRead = <ThrowOnError extends boolean = true>(optio
 /**
  * Update a comment of a task
  *
- * Replaces a comment's text. The comment must belong to the task in the path, and only its author may update it. Use PATCH for a partial update.
+ * Replaces a comment's text. The comment must belong to the task in the path, and only its author may update it; if writers_can_edit_comments_enabled is set in /info, everyone with write access to the task may too, except link shares. Use PATCH for a partial update.
  */
 export const taskCommentsUpdate = <ThrowOnError extends boolean = true>(options: Options<TaskCommentsUpdateData, ThrowOnError>): RequestResult<TaskCommentsUpdateResponses, TaskCommentsUpdateErrors, ThrowOnError> => (options.client ?? client).put<TaskCommentsUpdateResponses, TaskCommentsUpdateErrors, ThrowOnError>({
     security: [{

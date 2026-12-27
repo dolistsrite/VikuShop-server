@@ -62,6 +62,7 @@ const (
 	ServiceEnableLinkSharing              Key = `service.enablelinksharing`
 	ServiceEnableRegistration             Key = `service.enableregistration`
 	ServiceEnableTaskAttachments          Key = `service.enabletaskattachments`
+	ServiceWritersCanEditComments         Key = `service.writerscaneditcomments`
 	ServiceTimeZone                       Key = `service.timezone`
 	ServiceEnableTaskComments             Key = `service.enabletaskcomments`
 	ServiceEnableTotp                     Key = `service.enabletotp`
@@ -400,6 +401,7 @@ func initDefaultConfig() {
 	ServiceEnableLinkSharing.setDefault(true)
 	ServiceEnableRegistration.setDefault(true)
 	ServiceEnableTaskAttachments.setDefault(true)
+	ServiceWritersCanEditComments.setDefault(false)
 	ServiceTimeZone.setDefault("GMT")
 	ServiceEnableTaskComments.setDefault(true)
 	ServiceEnableTotp.setDefault(true)

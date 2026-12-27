@@ -62,6 +62,8 @@ type VikunjaInfos struct {
 	EnabledProFeatures         []string  `json:"enabled_pro_features" doc:"The licensed pro features enabled on this instance."`
 	// ConcurrentWrites reports whether the configured database can handle concurrent writes. It is false on SQLite, where overlapping write transactions deadlock, so clients should serialize batched writes instead of firing them in parallel.
 	ConcurrentWrites bool `json:"concurrent_writes" doc:"Whether the configured database supports concurrent writes. False on SQLite; clients should serialize batched writes when this is false."`
+
+	WritersCanEditCommentsEnabled bool `json:"writers_can_edit_comments_enabled" doc:"Whether users with write access to a task may edit and delete the comments of others on it. Link shares may not."`
 }
 
 // AuthInfo describes the authentication methods enabled on this instance.
@@ -185,6 +187,8 @@ func BuildInfo() VikunjaInfos {
 			},
 		},
 	}
+
+	info.WritersCanEditCommentsEnabled = config.ServiceWritersCanEditComments.GetBool()
 
 	providers, err := openid.GetAllProviders()
 	if err != nil {

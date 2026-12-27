@@ -2751,7 +2751,7 @@ export type TaskCommentReadBody = {
      */
     readonly id?: number;
     /**
-     * The maximum permission the requesting user has on this comment's parent task (0=read, 1=read/write, 2=admin). Editing or deleting a comment also requires being its author, so this can over-state what the user may do to the comment.
+     * The maximum permission the requesting user has on this comment's parent task (0=read, 1=read/write, 2=admin). Unless writers_can_edit_comments_enabled is set in /info, editing or deleting a comment also requires being its author, so this can over-state what the user may do to the comment.
      */
     readonly max_permission?: number;
     /**
@@ -4333,6 +4333,10 @@ export type VikunjaInfos = {
      * Whether webhooks are enabled.
      */
     webhooks_enabled?: boolean;
+    /**
+     * Whether users with write access to a task may edit and delete the comments of others on it. Link shares may not.
+     */
+    writers_can_edit_comments_enabled?: boolean;
 };
 
 export type Webhook = {
@@ -6290,6 +6294,10 @@ export type VikunjaInfosWritable = {
      * Whether webhooks are enabled.
      */
     webhooks_enabled?: boolean;
+    /**
+     * Whether users with write access to a task may edit and delete the comments of others on it. Link shares may not.
+     */
+    writers_can_edit_comments_enabled?: boolean;
 };
 
 export type WebhookWritable = {
