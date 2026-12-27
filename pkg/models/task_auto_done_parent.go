@@ -38,6 +38,8 @@ import (
 // project, the project is archived or in the trash or, when completing, if it is already done or a repeating task (completing it would
 // reschedule it, which must be an explicit user action).
 //
+// A kanban bucket limit which leaves no room for the parent fails the whole change.
+//
 // The parent is changed through updateSingleTask, so done_at, buckets, the task updated
 // event (and with it webhooks) behave exactly like a manual update, and the change cascades
 // to the next level up. All API paths (v1, v2, bulk) end up in updateSingleTaskInViews.
