@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"testing"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/user"
@@ -323,6 +324,154 @@ func TestTaskRelation_Create(t *testing.T) {
 	})
 }
 
+func setMaxSubtaskDepth(t *testing.T, depth int) {
+	previous := config.ServiceMaxSubtaskDepth.GetInt()
+	config.ServiceMaxSubtaskDepth.Set(depth)
+	t.Cleanup(func() { config.ServiceMaxSubtaskDepth.Set(previous) })
+}
+
+// Fixture: task 29 is a subtask of task 1.
+func TestTaskRelation_Create_MaxSubtaskDepth(t *testing.T) {
+	doer := &user.User{ID: 1}
+	cases := []struct {
+		name     string
+		maxDepth int
+		rel      TaskRelation
+		tooDeep  bool
+	}{
+		{
+			name:     "subtask of a subtask",
+			maxDepth: 1,
+			rel: TaskRelation{
+				TaskID:       29,
+				OtherTaskID:  2,
+				RelationKind: RelationKindSubtask,
+			},
+			tooDeep: true,
+		},
+		{
+			name:     "parent of a task that has subtasks",
+			maxDepth: 1,
+			rel: TaskRelation{
+				TaskID:       2,
+				OtherTaskID:  1,
+				RelationKind: RelationKindSubtask,
+			},
+			tooDeep: true,
+		},
+		{
+			name:     "parenttask pointing to a subtask",
+			maxDepth: 1,
+			rel: TaskRelation{
+				TaskID:       2,
+				OtherTaskID:  29,
+				RelationKind: RelationKindParenttask,
+			},
+			tooDeep: true,
+		},
+		{
+			name:     "parenttask making a parent a subtask",
+			maxDepth: 1,
+			rel: TaskRelation{
+				TaskID:       1,
+				OtherTaskID:  2,
+				RelationKind: RelationKindParenttask,
+			},
+			tooDeep: true,
+		},
+		{
+			name:     "sibling subtask",
+			maxDepth: 1,
+			rel: TaskRelation{
+				TaskID:       1,
+				OtherTaskID:  2,
+				RelationKind: RelationKindSubtask,
+			},
+		},
+		{
+			name:     "sibling via parenttask",
+			maxDepth: 1,
+			rel: TaskRelation{
+				TaskID:       2,
+				OtherTaskID:  1,
+				RelationKind: RelationKindParenttask,
+			},
+		},
+		{
+			name:     "non-hierarchy relation is not limited",
+			maxDepth: 1,
+			rel: TaskRelation{
+				TaskID:       29,
+				OtherTaskID:  2,
+				RelationKind: RelationKindRelated,
+			},
+		},
+		{
+			name:     "second level allowed with depth 2",
+			maxDepth: 2,
+			rel: TaskRelation{
+				TaskID:       29,
+				OtherTaskID:  2,
+				RelationKind: RelationKindSubtask,
+			},
+		},
+		{
+			name:     "unlimited by default",
+			maxDepth: 0,
+			rel: TaskRelation{
+				TaskID:       29,
+				OtherTaskID:  2,
+				RelationKind: RelationKindSubtask,
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			db.LoadAndAssertFixtures(t)
+			s := db.NewSession()
+			defer s.Close()
+			setMaxSubtaskDepth(t, tc.maxDepth)
+
+			rel := tc.rel
+			err := rel.Create(s, doer)
+			if !tc.tooDeep {
+				require.NoError(t, err)
+				return
+			}
+			require.Error(t, err)
+			assert.True(t, IsErrTaskRelationTooDeep(err))
+			require.NoError(t, s.Commit())
+			db.AssertMissing(t, "task_relations", map[string]interface{}{
+				"task_id":       tc.rel.TaskID,
+				"other_task_id": tc.rel.OtherTaskID,
+			})
+		})
+	}
+
+	t.Run("third level rejected with depth 2", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+		setMaxSubtaskDepth(t, 2)
+
+		rel := TaskRelation{
+			TaskID:       29,
+			OtherTaskID:  2,
+			RelationKind: RelationKindSubtask,
+		}
+		require.NoError(t, rel.Create(s, doer))
+
+		rel = TaskRelation{
+			TaskID:       3,
+			OtherTaskID:  1,
+			RelationKind: RelationKindSubtask,
+		}
+		err := rel.Create(s, doer)
+		require.Error(t, err)
+		assert.True(t, IsErrTaskRelationTooDeep(err))
+	})
+}
+
 func TestCreateTaskRelationsForImport(t *testing.T) {
 	doer := &user.User{ID: 1}
 	importTasks := func(t *testing.T, s *xorm.Session, count int) []*Task {
@@ -385,6 +534,42 @@ func TestCreateTaskRelationsForImport(t *testing.T) {
 			"task_id":       tasks[0].ID,
 			"other_task_id": tasks[1].ID,
 		})
+	})
+	t.Run("max subtask depth rejects nested subtasks", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+		setMaxSubtaskDepth(t, 1)
+
+		tasks := importTasks(t, s, 3)
+		relate(tasks[0], RelationKindSubtask, tasks[1])
+		relate(tasks[2], RelationKindParenttask, tasks[1])
+
+		err := CreateTaskRelationsForImport(s, tasks, doer)
+		require.Error(t, err)
+		assert.True(t, IsErrTaskRelationTooDeep(err))
+		require.NoError(t, s.Commit())
+		db.AssertMissing(t, "task_relations", map[string]interface{}{
+			"task_id": tasks[0].ID,
+		})
+	})
+	t.Run("max subtask depth allows one level", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+		setMaxSubtaskDepth(t, 1)
+
+		tasks := importTasks(t, s, 3)
+		relate(tasks[0], RelationKindSubtask, tasks[1])
+		relate(tasks[2], RelationKindParenttask, tasks[0])
+
+		require.NoError(t, CreateTaskRelationsForImport(s, tasks, doer))
+		require.NoError(t, s.Commit())
+		db.AssertExists(t, "task_relations", map[string]interface{}{
+			"task_id":       tasks[2].ID,
+			"other_task_id": tasks[0].ID,
+			"relation_kind": RelationKindParenttask,
+		}, false)
 	})
 	t.Run("related task outside the batch", func(t *testing.T) {
 		db.LoadAndAssertFixtures(t)

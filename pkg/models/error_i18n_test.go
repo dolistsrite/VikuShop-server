@@ -85,6 +85,11 @@ func TestI18nParamsContract(t *testing.T) {
 			expectedCode: models.ErrCodeAccessLossNeedsConfirmation,
 		},
 		{
+			name:         "ErrTaskRelationTooDeep",
+			err:          models.ErrTaskRelationTooDeep{TaskID: 1, OtherTaskID: 2, Kind: models.RelationKindSubtask, MaxDepth: 2},
+			expectedCode: models.ErrCodeTaskRelationTooDeep,
+		},
+		{
 			name:         "user.ErrInvalidClaimData",
 			err:          &user.ErrInvalidClaimData{Field: "f", Type: "t"},
 			expectedCode: user.ErrCodeInvalidClaimData,

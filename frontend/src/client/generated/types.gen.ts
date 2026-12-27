@@ -4302,6 +4302,10 @@ export type VikunjaInfos = {
      */
     max_items_per_page?: number;
     /**
+     * The maximum subtask nesting depth allowed on this instance. 0 means unlimited; 1 means subtasks cannot have subtasks of their own.
+     */
+    max_subtask_depth?: number;
+    /**
      * The message of the day, shown to all users.
      */
     motd?: string;
@@ -6258,6 +6262,10 @@ export type VikunjaInfosWritable = {
      * The maximum number of items a paginated endpoint returns per page.
      */
     max_items_per_page?: number;
+    /**
+     * The maximum subtask nesting depth allowed on this instance. 0 means unlimited; 1 means subtasks cannot have subtasks of their own.
+     */
+    max_subtask_depth?: number;
     /**
      * The message of the day, shown to all users.
      */

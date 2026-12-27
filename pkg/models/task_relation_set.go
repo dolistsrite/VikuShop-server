@@ -99,7 +99,7 @@ func (t *Task) SetRelatedTasksByUID(s *xorm.Session, a web.Auth, uidsByKind map[
 			switch {
 			case err == nil:
 				changed = true
-			case !IsErrRelationAlreadyExists(err) && !IsErrRelationTasksCannotBeTheSame(err) && !IsErrTaskRelationCycle(err):
+			case !IsErrRelationAlreadyExists(err) && !IsErrRelationTasksCannotBeTheSame(err) && !IsErrTaskRelationCycle(err) && !IsErrTaskRelationTooDeep(err):
 				return false, err
 			}
 		}

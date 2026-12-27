@@ -91,7 +91,7 @@
 									{{ $t('task.relation.select') }}
 								</option>
 								<option
-									v-for="rk in RELATION_KINDS"
+									v-for="rk in availableKinds.kinds"
 									:key="`option_${rk}`"
 									:value="rk"
 								>
@@ -106,6 +106,13 @@
 						</XButton>
 					</div>
 				</div>
+				<p
+					v-for="restriction in availableKinds.restrictions"
+					:key="`hint_${restriction}`"
+					class="help mbe-4"
+				>
+					{{ $t(restriction === 'hasParent' ? 'task.relation.onlyOneLevelHasParent' : 'task.relation.onlyOneLevelHasSubtasks') }}
+				</p>
 			</template>
 		</transition-group>
 
@@ -187,7 +194,7 @@
 </template>
 
 <script setup lang="ts">
-import {ref, reactive, computed} from 'vue'
+import {ref, reactive, computed, watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {useRoute} from 'vue-router'
 
@@ -198,6 +205,8 @@ import {createTaskDraft, getTaskIdentifier} from '@/helpers/task'
 import type {Task as ITask} from '@/client/generated'
 import type {TaskRelation as ITaskRelation} from '@/client/generated'
 import {RELATION_KINDS, type IRelationKind} from '@/types/IRelationKind'
+import {getAvailableRelationKinds} from '@/helpers/relationKinds'
+import {useConfigStore} from '@/stores/config'
 
 
 import CustomTransition from '@/components/misc/CustomTransition.vue'
@@ -228,6 +237,7 @@ const {createNewTask} = useQuickAddTask()
 const {setDone} = useTaskCompletion()
 const projectList = useProjects()
 const authStore = useAuthStore()
+const configStore = useConfigStore()
 const route = useRoute()
 const {t} = useI18n({useScope: 'global'})
 
@@ -244,6 +254,19 @@ const newTaskRelation: TaskRelation = reactive({
 	task: createTaskDraft(),
 })
 
+
+const availableKinds = computed(() => getAvailableRelationKinds(
+	RELATION_KINDS,
+	relatedTasks.value,
+	configStore.max_subtask_depth,
+))
+
+// The preselected default kind may be unavailable for this task.
+watch([availableKinds, () => newTaskRelation.kind], ([{kinds}, kind]) => {
+	if (kind && !kinds.includes(kind)) {
+		newTaskRelation.kind = 'unset' as IRelationKind
+	}
+}, {immediate: true})
 
 const showNewRelationForm = ref(false)
 const showCreate = computed(() => Object.keys(relatedTasks.value).length === 0 || showNewRelationForm.value)

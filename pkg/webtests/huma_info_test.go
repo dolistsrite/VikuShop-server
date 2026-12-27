@@ -108,3 +108,21 @@ func TestHumaInfoMaxFileSizeIsEffective(t *testing.T) {
 	require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
 	assert.Contains(t, rec.Body.String(), `"max_file_size":"20MB"`)
 }
+
+func TestHumaInfoMaxSubtaskDepth(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+
+	t.Cleanup(func() { config.ServiceMaxSubtaskDepth.Set(0) })
+
+	for _, depth := range []int{0, 1} {
+		config.ServiceMaxSubtaskDepth.Set(depth)
+
+		rec := humaRequest(t, e, http.MethodGet, "/api/v2/info", "", "", "")
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+		var body map[string]any
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		require.Contains(t, body, "max_subtask_depth")
+		assert.InDelta(t, float64(depth), body["max_subtask_depth"], 0)
+	}
+}

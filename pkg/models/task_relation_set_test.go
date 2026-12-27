@@ -23,6 +23,7 @@ import (
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/user"
 
+	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"xorm.io/builder"
 	"xorm.io/xorm"
@@ -228,6 +229,30 @@ func TestTask_SetRelatedTasksByUID(t *testing.T) {
 	})
 
 	// GHSA-c934-xjq2-mrg3
+	t.Run("a relation exceeding the maximum subtask depth is skipped", func(t *testing.T) {
+		s, project, base := setup(t)
+		defer s.Close()
+		setMaxSubtaskDepth(t, 1)
+		grandparent := createTask(t, s, project.ID, "uid-set-rel-grandparent")
+		parent := createTask(t, s, project.ID, "uid-set-rel-parent")
+		rel := &TaskRelation{
+			TaskID:       parent.ID,
+			OtherTaskID:  grandparent.ID,
+			RelationKind: RelationKindParenttask,
+		}
+		require.NoError(t, rel.Create(s, owner))
+		require.NoError(t, s.Commit())
+
+		changed, err := base.SetRelatedTasksByUID(s, owner, map[RelationKind][]string{
+			RelationKindParenttask: {"uid-set-rel-parent"},
+		})
+		require.NoError(t, err)
+		assert.False(t, changed)
+		require.NoError(t, s.Commit())
+
+		db.AssertMissing(t, "task_relations", relationCond(base, parent, RelationKindParenttask))
+	})
+
 	t.Run("duplicate uids create one placeholder", func(t *testing.T) {
 		s, project, base := setup(t)
 		defer s.Close()

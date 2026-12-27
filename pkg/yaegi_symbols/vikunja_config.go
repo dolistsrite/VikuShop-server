@@ -197,6 +197,7 @@ func init() {
 		"ServiceJWTTTLShort":                         reflect.ValueOf(config.ServiceJWTTTLShort),
 		"ServiceMaxAvatarSize":                       reflect.ValueOf(config.ServiceMaxAvatarSize),
 		"ServiceMaxItemsPerPage":                     reflect.ValueOf(config.ServiceMaxItemsPerPage),
+		"ServiceMaxSubtaskDepth":                     reflect.ValueOf(config.ServiceMaxSubtaskDepth),
 		"ServiceMotd":                                reflect.ValueOf(config.ServiceMotd),
 		"ServicePublicURL":                           reflect.ValueOf(config.ServicePublicURL),
 		"ServiceRestrictSearchToExternalTeams":       reflect.ValueOf(config.ServiceRestrictSearchToExternalTeams),
