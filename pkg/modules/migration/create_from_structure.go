@@ -23,6 +23,7 @@ import (
 	"io"
 	"io/fs"
 	"math"
+	"slices"
 	"strings"
 	"time"
 
@@ -320,6 +321,10 @@ func createProjectBackground(s *xorm.Session, project *models.ProjectWithTasksAn
 	return closeErr
 }
 
+func isKanbanView(view *models.ProjectView) bool {
+	return view.ViewKind == models.ProjectViewKindKanban
+}
+
 func createProjectWithEverything(s *xorm.Session, project *models.ProjectWithTasksAndBuckets, archivedProjects *[]int64, labels map[string]*models.Label, user *user.User, provider FileProvider, createdFiles *[]int64, imported *importedTasks) (err error) {
 	// The tasks and bucket slices are going to be reset during the creation of the project, so we rescue it here
 	// to be able to still loop over them aftere the project was created.
@@ -444,6 +449,21 @@ func createProjectWithEverything(s *xorm.Session, project *models.ProjectWithTas
 			err = models.CreateDefaultViewsForProject(s, &project.Project, user, true, true)
 			if err != nil {
 				return
+			}
+		}
+
+		// service.defaultprojectviews may leave out the kanban view, but imported buckets need one.
+		if len(bucketsByOldID) > 0 && !slices.ContainsFunc(project.Views, isKanbanView) {
+			for _, view := range models.DefaultProjectViews(true) {
+				if !isKanbanView(view) {
+					continue
+				}
+				view.ProjectID = project.ID
+				err = view.Create(s, user)
+				if err != nil {
+					return
+				}
+				project.Views = append(project.Views, view)
 			}
 		}
 

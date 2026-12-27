@@ -140,8 +140,8 @@ func (sf *SavedFilter) Create(s *xorm.Session, auth web.Auth) (err error) {
 		return
 	}
 
-	err = CreateDefaultViewsForProject(s, &Project{ID: getProjectIDFromSavedFilterID(sf.ID)}, auth, true, false)
-	return err
+	// Saved filters are not projects, service.defaultprojectviews does not apply to them.
+	return createViewsForProject(s, &Project{ID: getProjectIDFromSavedFilterID(sf.ID)}, auth, DefaultProjectViews(false), true)
 }
 
 func GetSavedFilterSimpleByID(s *xorm.Session, id int64) (sf *SavedFilter, err error) {
