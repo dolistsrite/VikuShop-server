@@ -17,6 +17,8 @@
 package webtests
 
 import (
+	"fmt"
+	"net/http"
 	"testing"
 
 	"code.vikunja.io/api/pkg/config"
@@ -68,4 +70,32 @@ func TestAutoDoneParentTask(t *testing.T) {
 		assert.True(t, isDone(t, 29))
 		assert.False(t, isDone(t, 1))
 	})
+}
+
+// The /api/v2 route has its own update handling, so it is covered separately.
+func TestAutoDoneParentTaskV2(t *testing.T) {
+	e, err := setupTestEnv()
+	require.NoError(t, err)
+	token := humaTokenFor(t, &testuser1)
+
+	config.ServiceAutoDoneParentTask.Set(true)
+	t.Cleanup(func() { config.ServiceAutoDoneParentTask.Set(false) })
+
+	parentDone := func(t *testing.T) bool {
+		t.Helper()
+		s := db.NewSession()
+		defer s.Close()
+		task := &models.Task{}
+		has, err := s.ID(1).Get(task)
+		require.NoError(t, err)
+		require.True(t, has)
+		return task.Done
+	}
+
+	// Fixtures: task 29 is the only subtask of task 1.
+	for _, done := range []bool{true, false} {
+		rec := humaRequest(t, e, http.MethodPatch, "/api/v2/tasks/29", fmt.Sprintf(`{"done":%t}`, done), token, "application/merge-patch+json")
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+		assert.Equal(t, done, parentDone(t))
+	}
 }

@@ -76,7 +76,7 @@
                 {
                     "key": "autodoneparenttask",
                     "default_value": "false",
-                    "comment": "Automatically mark a task as done when all of its subtasks are done. Only applies if the user completing the last subtask can edit the parent task. Repeating parent tasks are never completed automatically. Reopening a subtask also reopens a done parent task. Manually reopening a parent task never completes it again."
+                    "comment": "Automatically mark a task as done when all of its subtasks are done. Only applies if the user completing the last subtask can edit the parent task. Repeating parent tasks are never completed automatically. Reopening a subtask also reopens a done parent task. Manually reopening a parent task never completes it again. It only reacts to a subtask changing its done state: adding, deleting, unlinking or restoring subtasks does not trigger it. Open subtasks in archived or trashed projects block completing the parent."
                 },
                 {
                     "key": "enableregistration",
