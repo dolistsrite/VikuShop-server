@@ -20,6 +20,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"testing"
 
 	"code.vikunja.io/api/pkg/db"
@@ -94,6 +95,33 @@ func TestHumaTaskTrash(t *testing.T) {
 		rec = humaRequest(t, e, http.MethodGet, "/api/v2/tasks/deleted", "", stranger(t), "")
 		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
 		assert.Empty(t, trashedIDs(t, rec.Body.Bytes()))
+	})
+	t.Run("list relates trashed tasks to each other", func(t *testing.T) {
+		e, err := setupTestEnv()
+		require.NoError(t, err)
+
+		rec := humaRequest(t, e, http.MethodPost, "/api/v2/tasks/2/relations", `{"other_task_id":3,"relation_kind":"subtask"}`, user1(t), "")
+		require.Equal(t, http.StatusCreated, rec.Code, rec.Body.String())
+		for _, path := range []string{"/api/v2/tasks/3", "/api/v2/tasks/2"} {
+			rec = humaRequest(t, e, http.MethodDelete, path, "", user1(t), "")
+			require.Equal(t, http.StatusNoContent, rec.Code, rec.Body.String())
+		}
+
+		rec = humaRequest(t, e, http.MethodGet, "/api/v2/tasks/deleted", "", user1(t), "")
+		require.Equal(t, http.StatusOK, rec.Code, rec.Body.String())
+		var body struct {
+			Items []*models.Task `json:"items"`
+		}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
+		related := map[int64][]*models.Task{}
+		for _, task := range body.Items {
+			related[task.ID] = slices.Concat(task.RelatedTasks[models.RelationKindSubtask], task.RelatedTasks[models.RelationKindParenttask])
+		}
+		require.Len(t, related[2], 1)
+		require.Len(t, related[3], 1)
+		assert.Equal(t, int64(3), related[2][0].ID)
+		assert.Equal(t, int64(2), related[3][0].ID)
+		assert.False(t, related[2][0].DeletedAt.IsZero(), "clients need to tell trashed relations apart")
 	})
 	t.Run("link shares have no trash", func(t *testing.T) {
 		e, err := setupTestEnv()

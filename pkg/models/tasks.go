@@ -743,7 +743,11 @@ func addRelatedTasksToTasks(s *xorm.Session, taskIDs []int64, taskMap map[int64]
 	}
 
 	// NOTE: while it certainly be possible to run this function on	fullRelatedTasks again, we don't do this for performance reasons.
+	return appendRelatedTasks(taskMap, relatedTasks, fullRelatedTasks, taskFavorites)
+}
 
+// appendRelatedTasks puts a copy of each related task found in fullRelatedTasks into the task it is related to.
+func appendRelatedTasks(taskMap map[int64]*Task, relatedTasks []*TaskRelation, fullRelatedTasks map[int64]*Task, taskFavorites map[int64]bool) (err error) {
 	// Go through all task relations and put them into the task objects
 	for _, rt := range relatedTasks {
 		_, has := fullRelatedTasks[rt.OtherTaskID]

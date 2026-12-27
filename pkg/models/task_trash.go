@@ -17,6 +17,8 @@
 package models
 
 import (
+	"maps"
+	"slices"
 	"time"
 
 	"code.vikunja.io/api/pkg/events"
@@ -239,6 +241,9 @@ func GetTrashedTasks(s *xorm.Session, a web.Auth, page, perPage int) (trashed []
 	if err = addMoreInfoToTasks(s, taskMap, a, nil, nil); err != nil {
 		return nil, 0, err
 	}
+	if err = addTrashedRelatedTasks(s, a, taskMap, cond); err != nil {
+		return nil, 0, err
+	}
 
 	trashed = make([]*TrashedTask, 0, len(tasks))
 	for _, task := range tasks {
@@ -249,6 +254,40 @@ func GetTrashedTasks(s *xorm.Session, a web.Auth, page, perPage int) (trashed []
 		})
 	}
 	return trashed, total, nil
+}
+
+// addTrashedRelatedTasks adds the related tasks which addMoreInfoToTasks leaves out because they are
+// soft-deleted, as far as they match inTrash, the condition of the caller's trash listing. They do not
+// have to be on the same page as the tasks in taskMap.
+func addTrashedRelatedTasks(s *xorm.Session, a web.Auth, taskMap map[int64]*Task, inTrash builder.Cond) error {
+	if len(taskMap) == 0 {
+		return nil
+	}
+
+	relations := []*TaskRelation{}
+	if err := s.In("task_id", slices.Collect(maps.Keys(taskMap))).OrderBy("id asc").Find(&relations); err != nil {
+		return err
+	}
+	if len(relations) == 0 {
+		return nil
+	}
+
+	otherIDs := make([]int64, 0, len(relations))
+	for _, relation := range relations {
+		otherIDs = append(otherIDs, relation.OtherTaskID)
+	}
+
+	trashed := make(map[int64]*Task)
+	if err := s.Unscoped().Where(inTrash).In("tasks.id", otherIDs).Find(&trashed); err != nil {
+		return err
+	}
+
+	favorites, err := getFavorites(s, otherIDs, a, FavoriteKindTask)
+	if err != nil {
+		return err
+	}
+
+	return appendRelatedTasks(taskMap, relations, trashed, favorites)
 }
 
 // TrashCount is what emptying a trash would purge.
