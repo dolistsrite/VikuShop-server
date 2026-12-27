@@ -629,7 +629,7 @@ func TestAutoDoneParentTaskBucketLimit(t *testing.T) {
 	t.Cleanup(func() { config.ServiceAutoDoneParentTask.Set(false) })
 
 	// A new project, so that its kanban buckets hold nothing but the parent and its subtask.
-	setup := func(t *testing.T) (s *xorm.Session, view *ProjectView, parent, child *Task) {
+	setup := func(t *testing.T) (s *xorm.Session, view *ProjectView, parent, child, grandparent *Task) {
 		t.Helper()
 		db.LoadAndAssertFixtures(t)
 		s = db.NewSession()
@@ -646,8 +646,11 @@ func TestAutoDoneParentTaskBucketLimit(t *testing.T) {
 		require.NoError(t, parent.Create(s, u))
 		child = &Task{Title: "child", ProjectID: project.ID}
 		require.NoError(t, child.Create(s, u))
+		grandparent = &Task{Title: "grandparent", ProjectID: project.ID}
+		require.NoError(t, grandparent.Create(s, u))
+		linkTestSubtask(t, s, grandparent.ID, parent.ID)
 		linkTestSubtask(t, s, parent.ID, child.ID)
-		return s, view, parent, child
+		return s, view, parent, child, grandparent
 	}
 
 	limitToOne := func(t *testing.T, s *xorm.Session, bucketID int64) {
@@ -657,10 +660,11 @@ func TestAutoDoneParentTaskBucketLimit(t *testing.T) {
 		require.EqualValues(t, 1, affected)
 	}
 
-	// Everything the parent sync could write: done, done_at and the bucket in every view.
+	// Everything the parent sync could write: done, done_at, updated and the bucket in every view.
 	type state struct {
 		done    bool
 		doneAt  time.Time
+		updated time.Time
 		buckets map[int64]int64
 	}
 	stateOf := func(t *testing.T, s *xorm.Session, id int64) state {
@@ -675,22 +679,48 @@ func TestAutoDoneParentTaskBucketLimit(t *testing.T) {
 		for _, row := range rows {
 			buckets[row.ProjectViewID] = row.BucketID
 		}
-		return state{done: task.Done, doneAt: task.DoneAt, buckets: buckets}
+		return state{done: task.Done, doneAt: task.DoneAt, updated: task.Updated, buckets: buckets}
+	}
+
+	// Call before the action; the returned func asserts that the action did not touch these tasks.
+	untouched := func(t *testing.T, s *xorm.Session, tasks ...*Task) func() {
+		t.Helper()
+		before := map[int64]state{}
+		for _, task := range tasks {
+			// The database stores seconds, so a write is only visible against a time in the past.
+			_, err := s.ID(task.ID).NoAutoTime().Cols("updated").Update(&Task{Updated: time.Date(2018, 12, 1, 0, 0, 0, 0, time.UTC)})
+			require.NoError(t, err)
+			before[task.ID] = stateOf(t, s, task.ID)
+		}
+		// Drop what the setup queued on this session.
+		events.CleanupPending(s)
+		events.ClearDispatchedEvents()
+
+		return func() {
+			t.Helper()
+			for id, want := range before {
+				assert.Equal(t, want, stateOf(t, s, id), "task %d", id)
+			}
+			events.DispatchPending(context.Background(), s)
+			for _, e := range events.GetDispatchedEvents((&TaskUpdatedEvent{}).Name()) {
+				assert.NotContains(t, before, e.(*TaskUpdatedEvent).Task.ID)
+			}
+		}
 	}
 
 	t.Run("completing with a full done bucket", func(t *testing.T) {
-		s, view, parent, child := setup(t)
+		s, view, parent, child, grandparent := setup(t)
 		limitToOne(t, s, view.DoneBucketID)
-		before := stateOf(t, s, parent.ID)
+		verify := untouched(t, s, parent, grandparent)
 
 		completeTestSubtask(t, s, u, child)
 
 		assert.True(t, isTestTaskDone(t, s, child.ID))
-		assert.Equal(t, before, stateOf(t, s, parent.ID))
+		verify()
 	})
 
 	t.Run("completing with a full done bucket in a second kanban view", func(t *testing.T) {
-		s, view, parent, child := setup(t)
+		s, view, parent, child, grandparent := setup(t)
 		second := &ProjectView{
 			Title:                   "second kanban",
 			ProjectID:               view.ProjectID,
@@ -710,47 +740,47 @@ func TestAutoDoneParentTaskBucketLimit(t *testing.T) {
 		// The subtask takes one of the two places.
 		_, err = s.ID(full.ID).Cols("limit").Update(&Bucket{Limit: 2})
 		require.NoError(t, err)
-		before := stateOf(t, s, parent.ID)
+		verify := untouched(t, s, parent, grandparent)
 
 		completeTestSubtask(t, s, u, child)
 
 		assert.True(t, isTestTaskDone(t, s, child.ID))
-		assert.Equal(t, before, stateOf(t, s, parent.ID))
+		verify()
 	})
 
 	t.Run("reopening with a full default bucket", func(t *testing.T) {
-		s, view, parent, child := setup(t)
+		s, view, parent, child, grandparent := setup(t)
 		completeTestSubtask(t, s, u, child)
 		require.True(t, isTestTaskDone(t, s, parent.ID))
 		defaultBucketID, err := getDefaultBucketID(s, view)
 		require.NoError(t, err)
 		limitToOne(t, s, defaultBucketID)
-		before := stateOf(t, s, parent.ID)
+		verify := untouched(t, s, parent, grandparent)
 
 		require.NoError(t, (&Task{ID: child.ID, Done: false}).updateSingleTask(s, u, []string{"done"}))
 
 		assert.False(t, isTestTaskDone(t, s, child.ID))
-		assert.Equal(t, before, stateOf(t, s, parent.ID))
+		verify()
 	})
 
 	t.Run("linking an open subtask with a full default bucket", func(t *testing.T) {
-		s, view, parent, _ := setup(t)
+		s, view, parent, _, grandparent := setup(t)
 		require.NoError(t, (&Task{ID: parent.ID, Done: true}).updateSingleTask(s, u, []string{"done"}))
 		added := &Task{Title: "added", ProjectID: parent.ProjectID}
 		require.NoError(t, added.Create(s, u))
 		defaultBucketID, err := getDefaultBucketID(s, view)
 		require.NoError(t, err)
 		limitToOne(t, s, defaultBucketID)
-		before := stateOf(t, s, parent.ID)
+		verify := untouched(t, s, parent, grandparent)
 
-		require.NoError(t, (&TaskRelation{TaskID: parent.ID, OtherTaskID: added.ID, RelationKind: RelationKindSubtask}).Create(s, u))
+		require.NoError(t, (&TaskRelation{TaskID: added.ID, OtherTaskID: parent.ID, RelationKind: RelationKindParenttask}).Create(s, u))
 
+		verify()
 		require.NoError(t, s.Commit())
 		db.AssertExists(t, "task_relations", map[string]interface{}{
-			"task_id":       parent.ID,
-			"other_task_id": added.ID,
-			"relation_kind": RelationKindSubtask,
+			"task_id":       added.ID,
+			"other_task_id": parent.ID,
+			"relation_kind": RelationKindParenttask,
 		}, false)
-		assert.Equal(t, before, stateOf(t, s, parent.ID))
 	})
 }
