@@ -17,12 +17,14 @@
 package models
 
 import (
+	"context"
 	"fmt"
 	"testing"
 	"time"
 
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
+	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/license"
 	"code.vikunja.io/api/pkg/user"
 
@@ -303,5 +305,112 @@ func TestAutoDoneParentTask(t *testing.T) {
 		require.NoError(t, err)
 
 		assert.True(t, isTestTaskDone(t, s, parent.ID))
+	})
+}
+
+func TestAutoDoneParentTaskSideEffects(t *testing.T) {
+	u := &user.User{ID: 1}
+	config.ServiceAutoDoneParentTask.Set(true)
+	t.Cleanup(func() { config.ServiceAutoDoneParentTask.Set(false) })
+
+	loadTask := func(t *testing.T, s *xorm.Session, id int64) *Task {
+		t.Helper()
+		task := &Task{}
+		has, err := s.ID(id).Get(task)
+		require.NoError(t, err)
+		require.True(t, has)
+		return task
+	}
+
+	reopen := func(t *testing.T, s *xorm.Session, child *Task) {
+		t.Helper()
+		require.NoError(t, (&Task{ID: child.ID, Done: false}).updateSingleTask(s, u, []string{"done"}))
+	}
+
+	t.Run("dispatches a task updated event for the parent", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		parent := insertTestTask(t, s, 1, 901, false, 0)
+		child := insertTestTask(t, s, 1, 902, false, 0)
+		linkTestSubtask(t, s, parent.ID, child.ID)
+
+		events.ClearDispatchedEvents()
+		completeTestSubtask(t, s, u, child)
+		require.NoError(t, s.Commit())
+		events.DispatchPending(context.Background(), s)
+
+		// The subtask dispatches the same event, so checking the name alone would prove nothing.
+		var parentEvents []*TaskUpdatedEvent
+		for _, e := range events.GetDispatchedEvents((&TaskUpdatedEvent{}).Name()) {
+			if event := e.(*TaskUpdatedEvent); event.Task.ID == parent.ID {
+				parentEvents = append(parentEvents, event)
+			}
+		}
+		require.Len(t, parentEvents, 1)
+		assert.True(t, parentEvents[0].Task.Done)
+		assert.Equal(t, u.ID, parentEvents[0].Doer.ID)
+	})
+
+	t.Run("reopening without write access to the parent does nothing", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		// User 1 only has read access to project 9, but owns project 1.
+		parent := insertTestTask(t, s, 9, 901, true, 0)
+		child := insertTestTask(t, s, 1, 902, true, 0)
+		linkTestSubtask(t, s, parent.ID, child.ID)
+
+		reopen(t, s, child)
+
+		assert.False(t, isTestTaskDone(t, s, child.ID))
+		assert.True(t, isTestTaskDone(t, s, parent.ID))
+	})
+
+	t.Run("a subtask with multiple parents syncs each of them", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		first := insertTestTask(t, s, 1, 901, false, 0)
+		second := insertTestTask(t, s, 1, 902, false, 0)
+		blocked := insertTestTask(t, s, 1, 903, false, 0)
+		child := insertTestTask(t, s, 1, 904, false, 0)
+		sibling := insertTestTask(t, s, 1, 905, false, 0)
+		linkTestSubtask(t, s, first.ID, child.ID)
+		linkTestSubtask(t, s, second.ID, child.ID)
+		linkTestSubtask(t, s, blocked.ID, child.ID)
+		linkTestSubtask(t, s, blocked.ID, sibling.ID)
+
+		completeTestSubtask(t, s, u, child)
+
+		assert.True(t, isTestTaskDone(t, s, first.ID))
+		assert.True(t, isTestTaskDone(t, s, second.ID))
+		assert.False(t, isTestTaskDone(t, s, blocked.ID))
+
+		reopen(t, s, child)
+
+		assert.False(t, isTestTaskDone(t, s, first.ID))
+		assert.False(t, isTestTaskDone(t, s, second.ID))
+		assert.False(t, isTestTaskDone(t, s, blocked.ID))
+	})
+
+	t.Run("reopening clears done_at on the parent", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		parent := insertTestTask(t, s, 1, 901, false, 0)
+		child := insertTestTask(t, s, 1, 902, false, 0)
+		linkTestSubtask(t, s, parent.ID, child.ID)
+
+		completeTestSubtask(t, s, u, child)
+		require.False(t, loadTask(t, s, parent.ID).DoneAt.IsZero())
+
+		reopen(t, s, child)
+
+		assert.True(t, loadTask(t, s, parent.ID).DoneAt.IsZero())
 	})
 }
