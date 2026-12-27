@@ -155,7 +155,7 @@ func init() {
 		"ErrCodeTaskReferenceDoesNotExist":                 reflect.ValueOf(constant.MakeFromLiteral("4044", token.INT, 0)),
 		"ErrCodeTaskRelationCycle":                         reflect.ValueOf(constant.MakeFromLiteral("4023", token.INT, 0)),
 		"ErrCodeTaskRelationHierarchyTooLarge":             reflect.ValueOf(constant.MakeFromLiteral("4041", token.INT, 0)),
-		"ErrCodeTaskRelationTooDeep":                       reflect.ValueOf(constant.MakeFromLiteral("4043", token.INT, 0)),
+		"ErrCodeTaskRelationTooDeep":                       reflect.ValueOf(constant.MakeFromLiteral("4046", token.INT, 0)),
 		"ErrCodeTeamAlreadyHasAccess":                      reflect.ValueOf(constant.MakeFromLiteral("6004", token.INT, 0)),
 		"ErrCodeTeamDoesNotExist":                          reflect.ValueOf(constant.MakeFromLiteral("6002", token.INT, 0)),
 		"ErrCodeTeamDoesNotHaveAccessToProject":            reflect.ValueOf(constant.MakeFromLiteral("6007", token.INT, 0)),
