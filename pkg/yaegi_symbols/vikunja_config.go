@@ -179,6 +179,7 @@ func init() {
 		"ServiceBcryptRounds":                        reflect.ValueOf(config.ServiceBcryptRounds),
 		"ServiceCustomLogoURL":                       reflect.ValueOf(config.ServiceCustomLogoURL),
 		"ServiceCustomLogoURLDark":                   reflect.ValueOf(config.ServiceCustomLogoURLDark),
+		"ServiceDefaultProjectViews":                 reflect.ValueOf(config.ServiceDefaultProjectViews),
 		"ServiceDemoMode":                            reflect.ValueOf(config.ServiceDemoMode),
 		"ServiceEnableCaldav":                        reflect.ValueOf(config.ServiceEnableCaldav),
 		"ServiceEnableEmailReminders":                reflect.ValueOf(config.ServiceEnableEmailReminders),

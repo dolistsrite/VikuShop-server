@@ -19,9 +19,12 @@ package models
 import (
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
+	"unicode"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/user"
 	"code.vikunja.io/api/pkg/web"
@@ -56,20 +59,28 @@ func (p *ProjectViewKind) UnmarshalJSON(bytes []byte) error {
 		return err
 	}
 
-	switch value {
+	kind, err := parseProjectViewKind(value)
+	if err != nil {
+		return err
+	}
+	*p = kind
+	return nil
+}
+
+// parseProjectViewKind is the single mapping of names to view kinds.
+func parseProjectViewKind(name string) (ProjectViewKind, error) {
+	switch name {
 	case "list":
-		*p = ProjectViewKindList
+		return ProjectViewKindList, nil
 	case "gantt":
-		*p = ProjectViewKindGantt
+		return ProjectViewKindGantt, nil
 	case "table":
-		*p = ProjectViewKindTable
+		return ProjectViewKindTable, nil
 	case "kanban":
-		*p = ProjectViewKindKanban
-	default:
-		return fmt.Errorf("unknown project view kind: %s", value)
+		return ProjectViewKindKanban, nil
 	}
 
-	return nil
+	return 0, fmt.Errorf("unknown project view kind: %s", name)
 }
 
 // Schema lets Huma (/api/v2) reflect this type as a string enum. The custom
@@ -834,8 +845,40 @@ func DefaultProjectViews(createDefaultListFilter bool) []*ProjectView {
 	}
 }
 
+// DefaultProjectViewKinds returns the view kinds of service.defaultprojectviews, empty means all.
+// Commas and spaces separate, so yaml lists, yaml strings and environment variables work alike.
+func DefaultProjectViewKinds() (kinds []ProjectViewKind, err error) {
+	isSeparator := func(r rune) bool { return r == ',' || unicode.IsSpace(r) }
+	for _, entry := range config.ServiceDefaultProjectViews.GetStringSlice() {
+		for _, name := range strings.FieldsFunc(entry, isSeparator) {
+			kind, err := parseProjectViewKind(strings.ToLower(name))
+			if err != nil {
+				return nil, err
+			}
+			kinds = append(kinds, kind)
+		}
+	}
+	return kinds, nil
+}
+
+// CreateDefaultViewsForProject creates the views of a new project, limited to service.defaultprojectviews.
 func CreateDefaultViewsForProject(s *xorm.Session, project *Project, a web.Auth, createBacklogBucket bool, createDefaultListFilter bool) (err error) {
+	kinds, err := DefaultProjectViewKinds()
+	if err != nil {
+		return err
+	}
+
 	views := DefaultProjectViews(createDefaultListFilter)
+	if len(kinds) > 0 {
+		views = slices.DeleteFunc(views, func(view *ProjectView) bool {
+			return !slices.Contains(kinds, view.ViewKind)
+		})
+	}
+
+	return createViewsForProject(s, project, a, views, createBacklogBucket)
+}
+
+func createViewsForProject(s *xorm.Session, project *Project, a web.Auth, views []*ProjectView, createBacklogBucket bool) (err error) {
 	for _, view := range views {
 		view.ProjectID = project.ID
 		err = createProjectView(s, view, a, createBacklogBucket, true)

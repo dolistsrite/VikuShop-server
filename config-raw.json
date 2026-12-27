@@ -124,6 +124,11 @@
                     "comment": "If enabled, everyone with write access to a task can edit and delete all comments on it, not only their own. The comment keeps its original author. Link share users stay limited to their own comments."
                 },
                 {
+                    "key": "defaultprojectviews",
+                    "default_value": "",
+                    "comment": "Comma-separated list of the views new projects get, out of list, gantt, table and kanban, for example 'list,kanban'. Empty means all four. Existing views are never changed, saved filters always get all views, and imports which bring kanban buckets still get a kanban view. Unknown values stop the startup."
+                },
+                {
                     "key": "enabletotp",
                     "default_value": "true",
                     "comment": "Whether totp is enabled. In most cases you want to leave that enabled."

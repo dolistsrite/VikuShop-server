@@ -52,6 +52,10 @@ func LightInit() {
 	// Init the config
 	config.InitConfig()
 
+	if _, err := models.DefaultProjectViewKinds(); err != nil {
+		log.Fatalf("Invalid value for service.defaultprojectviews: %s", err)
+	}
+
 	// Check if the configured time zone is valid
 	if _, err := time.LoadLocation(config.ServiceTimeZone.GetString()); err != nil {
 		log.Criticalf("Error parsing default time zone: %s", err)
