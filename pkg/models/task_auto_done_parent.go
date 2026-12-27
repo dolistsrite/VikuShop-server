@@ -35,10 +35,10 @@ import (
 // which only holds because the check is bound to the subtask transition.
 //
 // A parent is left untouched, without an error, if the doer has no write access to its
-// project, the project is archived or in the trash or, when completing, if it is already done or a repeating task (completing it would
-// reschedule it, which must be an explicit user action).
-//
-// A kanban bucket limit which leaves no room for the parent fails the whole change.
+// project, the project is archived or in the trash or, when completing, if it is already done
+// or a repeating task (completing it would reschedule it, which must be an explicit user
+// action). The same applies if a kanban bucket it would move into, the done bucket or on
+// reopening the default bucket, is at its limit.
 //
 // The parent is changed through updateSingleTask, so done_at, buckets, the task updated
 // event (and with it webhooks) behave exactly like a manual update, and the change cascades
@@ -142,5 +142,63 @@ func updateParentDone(s *xorm.Session, a web.Auth, parent *Task, done bool) erro
 		return nil
 	}
 
+	// Checked before writing anything: the update moves the task view by view and stores done along
+	// the way, so an error from it cannot be swallowed without leaving the parent half changed.
+	fits, err := parentFitsKanbanBuckets(s, a, parent, done)
+	if err != nil || !fits {
+		return err
+	}
+
 	return (&Task{ID: parent.ID, Done: done}).updateSingleTask(s, a, []string{"done"})
+}
+
+// parentFitsKanbanBuckets reports whether every bucket a done change would move parent into has room for it.
+// The targets are those of moveTaskToDoneBuckets.
+func parentFitsKanbanBuckets(s *xorm.Session, a web.Auth, parent *Task, done bool) (bool, error) {
+	// Repeating tasks are not moved into or out of the done bucket.
+	if parent.isRepeating() {
+		return true, nil
+	}
+
+	views := []*ProjectView{}
+	err := s.Where("project_id = ? AND view_kind = ? AND bucket_configuration_mode = ?",
+		parent.ProjectID, ProjectViewKindKanban, BucketConfigurationModeManual).
+		Find(&views)
+	if err != nil {
+		return false, err
+	}
+
+	for _, view := range views {
+		current := &TaskBucket{}
+		if _, err := s.Where("task_id = ? AND project_view_id = ?", parent.ID, view.ID).Get(current); err != nil {
+			return false, err
+		}
+
+		var target int64
+		switch {
+		case done:
+			target = view.DoneBucketID
+		case current.BucketID == view.DoneBucketID:
+			target, err = getDefaultBucketID(s, view)
+			if err != nil {
+				return false, err
+			}
+		}
+		if target == 0 || target == current.BucketID {
+			continue
+		}
+
+		bucket, err := getBucketByID(s, target)
+		if err != nil {
+			return false, err
+		}
+		_, err = checkBucketLimit(s, a, parent, bucket, view, 0)
+		if IsErrBucketLimitExceeded(err) {
+			return false, nil
+		}
+		if err != nil {
+			return false, err
+		}
+	}
+	return true, nil
 }
