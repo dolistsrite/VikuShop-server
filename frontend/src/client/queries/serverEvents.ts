@@ -16,6 +16,7 @@ import {
 import {notificationKeys} from './notifications'
 import {commentKeys} from './comments'
 import {taskKeys} from './tasks'
+import {projectKeys} from './projects'
 import {
 	invalidateTaskMembership,
 	taskQueryKeys,
@@ -39,6 +40,8 @@ export type ServerCacheEvent =
 	| {
 		kind: 'notifications',
 		taskId?: number,
+		// A project was shared with the user, so the project list gained one.
+		projectList?: true,
 	}
 	| {
 		kind: 'subscribed',
@@ -72,6 +75,7 @@ export function parseServerCacheEvent(
 		return {
 			kind: 'notifications',
 			taskId,
+			...(data.name === 'project.shared' ? {projectList: true} as const : {}),
 		}
 	}
 	return null
@@ -117,6 +121,7 @@ export function serverCacheEventMutationOptions() {
 				const taskId = event.taskId
 				return Promise.all([
 					client.invalidateQueries({queryKey: notificationKeys.all}),
+					...(event.projectList ? [client.invalidateQueries({queryKey: projectKeys.list()})] : []),
 					...(taskId === undefined ? [] : [
 						client.invalidateQueries({queryKey: commentKeys.task(taskId)}),
 						invalidateCachedTask(client, taskId),
