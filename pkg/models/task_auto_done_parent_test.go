@@ -17,11 +17,13 @@
 package models
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
+	"code.vikunja.io/api/pkg/license"
 	"code.vikunja.io/api/pkg/user"
 
 	"github.com/stretchr/testify/assert"
@@ -235,6 +237,41 @@ func TestAutoDoneParentTask(t *testing.T) {
 		assert.True(t, isTestTaskDone(t, s, child.ID))
 		assert.False(t, isTestTaskDone(t, s, parent.ID))
 	})
+
+	// Project 22 is archived, project 45 is in the trash; user 1 owns both.
+	for _, tc := range []struct {
+		name      string
+		projectID int64
+		admin     bool
+	}{
+		{name: "parent in an archived project", projectID: 22},
+		{name: "parent in an archived project with an instance admin", projectID: 22, admin: true},
+		{name: "parent in a trashed project", projectID: 45},
+	} {
+		for _, done := range []bool{true, false} {
+			t.Run(fmt.Sprintf("%s is left alone when subtask done is %t", tc.name, done), func(t *testing.T) {
+				db.LoadAndAssertFixtures(t)
+				s := db.NewSession()
+				defer s.Close()
+				if tc.admin {
+					license.SetForTests([]license.Feature{license.FeatureAdminPanel})
+					defer license.ResetForTests()
+					_, err := s.ID(u.ID).Cols("is_admin").Update(&user.User{IsAdmin: true})
+					require.NoError(t, err)
+				}
+
+				// The parent starts in the state the sync would change.
+				parent := insertTestTask(t, s, tc.projectID, 901, !done, 0)
+				child := insertTestTask(t, s, 1, 902, !done, 0)
+				linkTestSubtask(t, s, parent.ID, child.ID)
+
+				require.NoError(t, (&Task{ID: child.ID, Done: done}).updateSingleTask(s, u, []string{"done"}))
+
+				assert.Equal(t, done, isTestTaskDone(t, s, child.ID))
+				assert.Equal(t, !done, isTestTaskDone(t, s, parent.ID))
+			})
+		}
+	}
 
 	t.Run("repeating parent is not completed", func(t *testing.T) {
 		db.LoadAndAssertFixtures(t)
