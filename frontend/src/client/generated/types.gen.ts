@@ -2787,6 +2787,10 @@ export type TaskDuplicate = {
      * The project to create the copy in. Omit or set to 0 to copy into the project of the original task. Needs write access to that project.
      */
     target_project_id?: number;
+    /**
+     * Also copy all subtasks, recursively, including ones from other projects the user can read. At most 250 tasks can be copied at once.
+     */
+    with_subtasks?: boolean;
 };
 
 export type TaskPosition = {
@@ -5612,6 +5616,10 @@ export type TaskDuplicateWritable = {
      * The project to create the copy in. Omit or set to 0 to copy into the project of the original task. Needs write access to that project.
      */
     target_project_id?: number;
+    /**
+     * Also copy all subtasks, recursively, including ones from other projects the user can read. At most 250 tasks can be copied at once.
+     */
+    with_subtasks?: boolean;
 };
 
 export type TaskPositionWritable = {

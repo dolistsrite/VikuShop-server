@@ -33,6 +33,8 @@ type TaskDuplicate struct {
 
 	// The project the copy is created in. 0 means the project of the original task.
 	TargetProjectID int64 `json:"target_project_id,omitempty" doc:"The project to create the copy in. Omit or set to 0 to copy into the project of the original task. Needs write access to that project."`
+	// Also copy all subtasks the user can read.
+	WithSubtasks bool `json:"with_subtasks,omitempty" doc:"Also copy all subtasks, recursively, including ones from other projects the user can read. At most 250 tasks can be copied at once."`
 	// Keep the done state instead of creating an open copy.
 	KeepDone bool `json:"keep_done,omitempty" doc:"Copy the done state and done date of the original. By default the copy is open."`
 	// Whether to create the "copied from" relation. nil means true.
@@ -59,7 +61,7 @@ func (td *TaskDuplicate) independent() bool {
 
 // usesOptions reports whether any opt-in field changes the plain duplicate.
 func (td *TaskDuplicate) usesOptions(original *Task) bool {
-	return td.targetProjectID(original) != original.ProjectID || td.KeepDone || td.independent()
+	return td.targetProjectID(original) != original.ProjectID || td.KeepDone || td.independent() || td.WithSubtasks
 }
 
 // CanCreate checks if a user has the permission to duplicate a task
@@ -107,51 +109,52 @@ func (td *TaskDuplicate) Create(s *xorm.Session, doer web.Auth) (err error) {
 		return view.ProjectID != target
 	})
 
-	assignees := originalTask.Assignees
-	if td.usesOptions(originalTask) {
-		// Assigning someone without access to the target would fail the whole copy
-		assignees, err = assigneesWithAccess(s, assignees, target)
+	originals := []*Task{originalTask}
+	if td.WithSubtasks {
+		originals, err = loadSubtaskTree(s, doer, originalTask)
 		if err != nil {
 			return err
 		}
 	}
 
-	// Create the new task
-	newTask := &Task{
-		Title:       originalTask.Title,
-		Description: originalTask.Description,
-		Done:        false,
-		DueDate:     originalTask.DueDate,
-		ProjectID:   target,
-		RepeatAfter: originalTask.RepeatAfter,
-		RepeatMode:  originalTask.RepeatMode,
-		Priority:    originalTask.Priority,
-		StartDate:   originalTask.StartDate,
-		EndDate:     originalTask.EndDate,
-		HexColor:    originalTask.HexColor,
-		PercentDone: originalTask.PercentDone,
-		Assignees:   assignees,
-		Reminders:   originalTask.Reminders,
-	}
-	if td.KeepDone {
-		newTask.Done = originalTask.Done
-		newTask.DoneAt = originalTask.DoneAt
+	filterAssignees := td.usesOptions(originalTask)
+	copies := make([]*Task, 0, len(originals))
+	for _, original := range originals {
+		assignees := original.Assignees
+		if filterAssignees {
+			// Assigning someone without access to the target would fail the whole copy
+			assignees, err = assigneesWithAccess(s, assignees, target)
+			if err != nil {
+				return err
+			}
+		}
+		copies = append(copies, td.newCopy(original, target, assignees))
 	}
 
-	err = unwrapBulkCreateError(createTasksInViews(s, newTask.ProjectID, []*Task{newTask}, doer, true, true, false, views))
+	err = unwrapBulkCreateError(createTasksInViews(s, target, copies, doer, true, true, false, views))
 	if err != nil {
 		return err
+	}
+	newTask := copies[0]
+
+	newTaskIDs := make(map[int64]int64, len(originals))
+	oldTaskIDs := make([]int64, 0, len(originals))
+	covers := make(map[int64]int64, len(originals))
+	for i, original := range originals {
+		newTaskIDs[original.ID] = copies[i].ID
+		oldTaskIDs = append(oldTaskIDs, original.ID)
+		covers[original.ID] = original.CoverImageAttachmentID
 	}
 
 	// Duplicate labels
 	labelTasks := []*LabelTask{}
-	err = s.Where("task_id = ?", td.TaskID).Find(&labelTasks)
+	err = s.In("task_id", oldTaskIDs).Find(&labelTasks)
 	if err != nil {
 		return err
 	}
 	for _, lt := range labelTasks {
 		lt.ID = 0
-		lt.TaskID = newTask.ID
+		lt.TaskID = newTaskIDs[lt.TaskID]
 	}
 	if len(labelTasks) > 0 {
 		if _, err := s.Insert(&labelTasks); err != nil {
@@ -159,13 +162,16 @@ func (td *TaskDuplicate) Create(s *xorm.Session, doer web.Auth) (err error) {
 		}
 	}
 
-	newTaskIDs := map[int64]int64{td.TaskID: newTask.ID}
-	covers := map[int64]int64{td.TaskID: originalTask.CoverImageAttachmentID}
 	if err := duplicateTaskAttachments(s, newTaskIDs, covers, doer); err != nil {
 		return err
 	}
 	if err := copyTaskReferences(s, newTaskIDs); err != nil {
 		return err
+	}
+	if td.WithSubtasks {
+		if err := copySubtaskRelations(s, doer, newTaskIDs); err != nil {
+			return err
+		}
 	}
 
 	// Create "copied from/to" relation
@@ -183,6 +189,30 @@ func (td *TaskDuplicate) Create(s *xorm.Session, doer web.Auth) (err error) {
 	// Re-read the task to populate all fields for the response
 	td.Task = newTask
 	return td.Task.ReadOne(s, doer)
+}
+
+func (td *TaskDuplicate) newCopy(original *Task, projectID int64, assignees []*user.User) *Task {
+	newTask := &Task{
+		Title:       original.Title,
+		Description: original.Description,
+		Done:        false,
+		DueDate:     original.DueDate,
+		ProjectID:   projectID,
+		RepeatAfter: original.RepeatAfter,
+		RepeatMode:  original.RepeatMode,
+		Priority:    original.Priority,
+		StartDate:   original.StartDate,
+		EndDate:     original.EndDate,
+		HexColor:    original.HexColor,
+		PercentDone: original.PercentDone,
+		Assignees:   assignees,
+		Reminders:   original.Reminders,
+	}
+	if td.KeepDone {
+		newTask.Done = original.Done
+		newTask.DoneAt = original.DoneAt
+	}
+	return newTask
 }
 
 // lockForDuplicate locks what the copy writes to. The original only needs write access when the copy

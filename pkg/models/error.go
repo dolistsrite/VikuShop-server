@@ -1777,6 +1777,33 @@ func (err ErrTaskRelationHierarchyTooLarge) HTTPError() web.HTTPError {
 	}
 }
 
+// ErrTaskDuplicateTooManyTasks represents an error where a task has too many subtasks to copy them at once
+type ErrTaskDuplicateTooManyTasks struct {
+	Max int
+}
+
+// IsErrTaskDuplicateTooManyTasks checks if an error is ErrTaskDuplicateTooManyTasks.
+func IsErrTaskDuplicateTooManyTasks(err error) bool {
+	var e ErrTaskDuplicateTooManyTasks
+	return errors.As(err, &e)
+}
+
+func (err ErrTaskDuplicateTooManyTasks) Error() string {
+	return fmt.Sprintf("Too many tasks to duplicate at once [MaxTasks: %v]", err.Max)
+}
+
+// ErrCodeTaskDuplicateTooManyTasks holds the unique world-error code of this error
+const ErrCodeTaskDuplicateTooManyTasks = 4046
+
+// HTTPError holds the http error description
+func (err ErrTaskDuplicateTooManyTasks) HTTPError() web.HTTPError {
+	return web.HTTPError{
+		HTTPCode: http.StatusBadRequest,
+		Code:     ErrCodeTaskDuplicateTooManyTasks,
+		Message:  fmt.Sprintf("A task and its subtasks may contain at most %d tasks to be duplicated at once.", err.Max),
+	}
+}
+
 // ErrInvalidFilterExpression represents an error where the task filter expression was invalid
 type ErrInvalidFilterExpression struct {
 	Expression      string
