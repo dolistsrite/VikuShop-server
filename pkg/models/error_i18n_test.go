@@ -90,6 +90,11 @@ func TestI18nParamsContract(t *testing.T) {
 			expectedCode: models.ErrCodeTaskRelationTooDeep,
 		},
 		{
+			name:         "ErrTaskDuplicateTooManyTasks",
+			err:          models.ErrTaskDuplicateTooManyTasks{Max: 2},
+			expectedCode: models.ErrCodeTaskDuplicateTooManyTasks,
+		},
+		{
 			name:         "user.ErrInvalidClaimData",
 			err:          &user.ErrInvalidClaimData{Field: "f", Type: "t"},
 			expectedCode: user.ErrCodeInvalidClaimData,
