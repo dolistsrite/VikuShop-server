@@ -24,6 +24,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"xorm.io/builder"
 )
 
 func TestProjectView_Update(t *testing.T) {
@@ -585,6 +586,95 @@ func TestProjectView_Create(t *testing.T) {
 		require.Len(t, buckets, 3)
 		assert.Equal(t, buckets[0].ID, view.DefaultBucketID)
 		assert.Equal(t, buckets[2].ID, view.DoneBucketID)
+	})
+
+	t.Run("done tasks of an existing project go to the done bucket", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		view := &ProjectView{
+			ProjectID: 1,
+			Title:     "New Kanban",
+			ViewKind:  ProjectViewKindKanban,
+		}
+		require.NoError(t, view.Create(s, u))
+		require.NoError(t, s.Commit())
+
+		db.AssertExists(t, "project_views", map[string]interface{}{
+			"id":                view.ID,
+			"default_bucket_id": view.DefaultBucketID,
+			"done_bucket_id":    view.DoneBucketID,
+		}, false)
+
+		s2 := db.NewSession()
+		defer s2.Close()
+		tasks := []*Task{}
+		require.NoError(t, s2.Where("project_id = ?", view.ProjectID).Find(&tasks))
+		taskBuckets := []*TaskBucket{}
+		require.NoError(t, s2.Where("project_view_id = ?", view.ID).Find(&taskBuckets))
+		require.Len(t, taskBuckets, len(tasks))
+
+		bucketByTask := make(map[int64]int64, len(taskBuckets))
+		for _, tb := range taskBuckets {
+			bucketByTask[tb.TaskID] = tb.BucketID
+		}
+
+		var done, open int
+		for _, task := range tasks {
+			if task.Done {
+				done++
+				assert.Equal(t, view.DoneBucketID, bucketByTask[task.ID], "done task %d", task.ID)
+				continue
+			}
+			open++
+			assert.Equal(t, view.DefaultBucketID, bucketByTask[task.ID], "open task %d", task.ID)
+		}
+		assert.Positive(t, done)
+		assert.Positive(t, open)
+	})
+
+	t.Run("kanban view on an empty project has buckets and no tasks in them", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		project := &Project{Title: "Empty"}
+		require.NoError(t, project.Create(s, u))
+
+		view := &ProjectView{
+			ProjectID: project.ID,
+			Title:     "New Kanban",
+			ViewKind:  ProjectViewKindKanban,
+		}
+		require.NoError(t, view.Create(s, u))
+		require.NoError(t, s.Commit())
+
+		assert.NotZero(t, view.DefaultBucketID)
+		assert.NotZero(t, view.DoneBucketID)
+		db.AssertCount(t, "buckets", builder.Eq{"project_view_id": view.ID}, 3)
+		db.AssertMissing(t, "task_buckets", map[string]interface{}{"project_view_id": view.ID})
+	})
+
+	t.Run("filter mode kanban view does not place tasks", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+
+		view := &ProjectView{
+			ProjectID:               1,
+			Title:                   "Filter Kanban",
+			ViewKind:                ProjectViewKindKanban,
+			BucketConfigurationMode: BucketConfigurationModeFilter,
+			BucketConfiguration: []*ProjectViewBucketConfiguration{
+				{Title: "Done", Filter: &TaskCollection{Filter: "done = true"}},
+			},
+		}
+		require.NoError(t, view.Create(s, u))
+		require.NoError(t, s.Commit())
+
+		assert.Zero(t, view.DoneBucketID)
+		db.AssertMissing(t, "task_buckets", map[string]interface{}{"project_view_id": view.ID})
 	})
 
 	t.Run("bucket ids of another view are discarded", func(t *testing.T) {
