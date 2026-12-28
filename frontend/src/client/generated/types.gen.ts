@@ -2775,6 +2775,13 @@ export type TaskDuplicate = {
      * The newly created duplicate task, populated by the server in the response.
      */
     readonly duplicated_task?: Task;
+};
+
+export type TaskDuplicateOptions = {
+    /**
+     * A URL to the JSON Schema for this object.
+     */
+    readonly $schema?: string;
     /**
      * Copy the done state and done date of the original. By default the copy is open.
      */
@@ -5624,6 +5631,10 @@ export type TaskCommentReadBodyWritable = {
 };
 
 export type TaskDuplicateWritable = {
+    [key: string]: never;
+};
+
+export type TaskDuplicateOptionsWritable = {
     /**
      * Copy the done state and done date of the original. By default the copy is open.
      */
@@ -11397,7 +11408,7 @@ export type TaskCommentsUpdateResponses = {
 export type TaskCommentsUpdateResponse = TaskCommentsUpdateResponses[keyof TaskCommentsUpdateResponses];
 
 export type TasksDuplicateData = {
-    body?: TaskDuplicateWritable;
+    body?: TaskDuplicateOptionsWritable;
     path: {
         /**
          * The numeric id of the task to duplicate.
