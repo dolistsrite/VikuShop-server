@@ -593,6 +593,12 @@ func TestProjectView_Create(t *testing.T) {
 		s := db.NewSession()
 		defer s.Close()
 
+		otherRows := []*TaskBucket{}
+		require.NoError(t, s.OrderBy("project_view_id, task_id").Find(&otherRows))
+		// Done task 2 has a row in another view, which must not follow to the
+		// new view's done bucket.
+		require.Contains(t, otherRows, &TaskBucket{TaskID: 2, ProjectViewID: 4, BucketID: 3})
+
 		view := &ProjectView{
 			ProjectID: 1,
 			Title:     "New Kanban",
@@ -600,6 +606,10 @@ func TestProjectView_Create(t *testing.T) {
 		}
 		require.NoError(t, view.Create(s, u))
 		require.NoError(t, s.Commit())
+
+		otherRowsAfter := []*TaskBucket{}
+		require.NoError(t, s.Where("project_view_id != ?", view.ID).OrderBy("project_view_id, task_id").Find(&otherRowsAfter))
+		assert.Equal(t, otherRows, otherRowsAfter)
 
 		db.AssertExists(t, "project_views", map[string]interface{}{
 			"id":                view.ID,
