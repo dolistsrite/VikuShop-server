@@ -801,3 +801,70 @@ func TestBulkTask_MoveIntoBucket(t *testing.T) {
 		assert.Equal(t, defaultBucket, bucketOf(t, s, 27, targetView))
 	})
 }
+
+// Moving a task with its subtasks needs no own feature, a bulk move of the whole tree covers it.
+func TestBulkTask_MoveTaskTree(t *testing.T) {
+	u := &user.User{ID: 1}
+	const targetProject = int64(11)
+
+	move := func(ids ...int64) *BulkTask {
+		return &BulkTask{
+			TaskIDs: ids,
+			Fields:  []string{"project_id"},
+			Values:  &Task{ProjectID: targetProject},
+		}
+	}
+	relationCount := func(t *testing.T, s *xorm.Session) int64 {
+		t.Helper()
+		count, err := s.In("task_id", 1, 19, 29, 32).
+			In("relation_kind", RelationKindSubtask, RelationKindParenttask).
+			Count(&TaskRelation{})
+		require.NoError(t, err)
+		return count
+	}
+
+	t.Run("parent and subtasks from different projects keep relations and done state", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+		// Task 19 is in project 10, task 29 already is a subtask of task 1 in project 1
+		addSubtask(t, s, 1, 19)
+		_, err := s.ID(19).Cols("done").Update(&Task{Done: true})
+		require.NoError(t, err)
+		before := relationCount(t, s)
+
+		bt := move(1, 19, 29)
+		can, err := bt.CanUpdate(s, u)
+		require.NoError(t, err)
+		require.True(t, can)
+		require.NoError(t, bt.Update(s, u))
+
+		for id, done := range map[int64]bool{1: false, 19: true, 29: false} {
+			task, err := GetTaskByIDSimple(s, id)
+			require.NoError(t, err)
+			assert.Equal(t, targetProject, task.ProjectID, "task %d", id)
+			assert.Equal(t, done, task.Done, "task %d", id)
+		}
+		assert.Equal(t, before, relationCount(t, s))
+	})
+
+	t.Run("no write on one source moves nothing", func(t *testing.T) {
+		db.LoadAndAssertFixtures(t)
+		s := db.NewSession()
+		defer s.Close()
+		// Task 32 is in project 3 which user 1 can only read
+		addSubtask(t, s, 1, 32)
+
+		bt := move(1, 29, 32)
+		can, err := bt.CanUpdate(s, u)
+		require.NoError(t, err)
+		assert.False(t, can)
+		require.ErrorIs(t, bt.Update(s, u), ErrGenericForbidden{})
+
+		for id, projectID := range map[int64]int64{1: 1, 29: 1, 32: 3} {
+			task, err := GetTaskByIDSimple(s, id)
+			require.NoError(t, err)
+			assert.Equal(t, projectID, task.ProjectID, "task %d", id)
+		}
+	})
+}

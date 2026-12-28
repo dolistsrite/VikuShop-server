@@ -135,6 +135,19 @@ func TestTaskDuplicateV2Options(t *testing.T) {
 		assert.Empty(t, resp.Task.RelatedTasks)
 	})
 
+	t.Run("v1 binds the same body", func(t *testing.T) {
+		e, err := setupTestEnv()
+		require.NoError(t, err)
+
+		rec := humaRequest(t, e, http.MethodPut, "/api/v1/tasks/2/duplicate",
+			`{"target_project_id":10,"link_original":false}`, humaTokenFor(t, &testuser1), "")
+		require.Equal(t, http.StatusCreated, rec.Code, "body: %s", rec.Body.String())
+		resp := &models.TaskDuplicate{}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), resp))
+		assert.Equal(t, int64(10), resp.Task.ProjectID)
+		assert.Empty(t, resp.Task.RelatedTasks)
+	})
+
 	t.Run("info announces the options", func(t *testing.T) {
 		e, err := setupTestEnv()
 		require.NoError(t, err)
