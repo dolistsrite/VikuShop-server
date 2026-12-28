@@ -106,6 +106,7 @@ function defaultConfig(): ConfigState {
 		allow_icon_changes: true,
 		enabled_pro_features: [],
 		concurrent_writes: false,
+		task_duplicate_options: false,
 	}
 }
 

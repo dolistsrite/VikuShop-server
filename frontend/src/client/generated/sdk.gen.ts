@@ -3084,7 +3084,7 @@ export const taskCommentsUpdate = <ThrowOnError extends boolean = true>(options:
 /**
  * Duplicate a task
  *
- * Copies a task — including its labels, assignees, attachments and reminders — into the same project, and records a "copied from" relation back to the original. The authenticated user needs read access to the source task and write access to its project. Returns the newly created duplicate.
+ * Copies a task — including its labels, assignees, attachments and reminders — into the same project, and records a "copied from" relation back to the original. The optional body changes this: target_project_id copies into another project (assignees without access to it are skipped), keep_done keeps the done state and link_original=false omits the relation. The authenticated user needs read access to the source task and write access to the project the copy is created in. Returns the newly created duplicate.
  */
 export const tasksDuplicate = <ThrowOnError extends boolean = true>(options: Options<TasksDuplicateData, ThrowOnError>): RequestResult<TasksDuplicateResponses, TasksDuplicateErrors, ThrowOnError> => (options.client ?? client).post<TasksDuplicateResponses, TasksDuplicateErrors, ThrowOnError>({
     security: [{
@@ -3097,7 +3097,11 @@ export const tasksDuplicate = <ThrowOnError extends boolean = true>(options: Opt
             type: 'http'
         }],
     url: '/tasks/{task}/duplicate',
-    ...options
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
 });
 
 /**

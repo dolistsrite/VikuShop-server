@@ -62,6 +62,8 @@ type VikunjaInfos struct {
 	EnabledProFeatures         []string  `json:"enabled_pro_features" doc:"The licensed pro features enabled on this instance."`
 	// ConcurrentWrites reports whether the configured database can handle concurrent writes. It is false on SQLite, where overlapping write transactions deadlock, so clients should serialize batched writes instead of firing them in parallel.
 	ConcurrentWrites bool `json:"concurrent_writes" doc:"Whether the configured database supports concurrent writes. False on SQLite; clients should serialize batched writes when this is false."`
+	// TaskDuplicateOptions reports that duplicating a task accepts options.
+	TaskDuplicateOptions bool `json:"task_duplicate_options" doc:"Whether duplicating a task accepts options like target_project_id."`
 }
 
 // AuthInfo describes the authentication methods enabled on this instance.
@@ -162,6 +164,7 @@ func BuildInfo() VikunjaInfos {
 		PublicTeamsEnabled:     config.ServiceEnablePublicTeams.GetBool(),
 		AllowIconChanges:       config.ServiceAllowIconChanges.GetBool(),
 		ConcurrentWrites:       config.DatabaseType.GetString() != "sqlite",
+		TaskDuplicateOptions:   true,
 		EnabledProFeatures:     proFeatureNames,
 		AvailableMigrators: []string{
 			(&vikunja_file.FileMigrator{}).Name(),

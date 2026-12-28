@@ -2775,6 +2775,18 @@ export type TaskDuplicate = {
      * The newly created duplicate task, populated by the server in the response.
      */
     readonly duplicated_task?: Task;
+    /**
+     * Copy the done state and done date of the original. By default the copy is open.
+     */
+    keep_done?: boolean;
+    /**
+     * Whether to relate the copy to the original with a "copied from" relation. Defaults to true. When false the copy is independent of the original.
+     */
+    link_original?: boolean;
+    /**
+     * The project to create the copy in. Omit or set to 0 to copy into the project of the original task. Needs write access to that project.
+     */
+    target_project_id?: number;
 };
 
 export type TaskPosition = {
@@ -4318,6 +4330,10 @@ export type VikunjaInfos = {
      */
     task_comments_enabled?: boolean;
     /**
+     * Whether duplicating a task accepts options like target_project_id.
+     */
+    task_duplicate_options?: boolean;
+    /**
      * Whether TOTP two-factor authentication is enabled.
      */
     totp_enabled?: boolean;
@@ -5584,7 +5600,18 @@ export type TaskCommentReadBodyWritable = {
 };
 
 export type TaskDuplicateWritable = {
-    [key: string]: never;
+    /**
+     * Copy the done state and done date of the original. By default the copy is open.
+     */
+    keep_done?: boolean;
+    /**
+     * Whether to relate the copy to the original with a "copied from" relation. Defaults to true. When false the copy is independent of the original.
+     */
+    link_original?: boolean;
+    /**
+     * The project to create the copy in. Omit or set to 0 to copy into the project of the original task. Needs write access to that project.
+     */
+    target_project_id?: number;
 };
 
 export type TaskPositionWritable = {
@@ -6274,6 +6301,10 @@ export type VikunjaInfosWritable = {
      * Whether task comments are enabled.
      */
     task_comments_enabled?: boolean;
+    /**
+     * Whether duplicating a task accepts options like target_project_id.
+     */
+    task_duplicate_options?: boolean;
     /**
      * Whether TOTP two-factor authentication is enabled.
      */
@@ -11318,7 +11349,7 @@ export type TaskCommentsUpdateResponses = {
 export type TaskCommentsUpdateResponse = TaskCommentsUpdateResponses[keyof TaskCommentsUpdateResponses];
 
 export type TasksDuplicateData = {
-    body?: never;
+    body?: TaskDuplicateWritable;
     path: {
         /**
          * The numeric id of the task to duplicate.

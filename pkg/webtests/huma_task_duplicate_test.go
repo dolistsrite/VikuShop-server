@@ -110,3 +110,37 @@ func TestTaskDuplicateV2(t *testing.T) {
 		require.Equal(t, http.StatusForbidden, rec.Code, "body: %s", rec.Body.String())
 	})
 }
+
+func TestTaskDuplicateV2Options(t *testing.T) {
+	t.Run("without a body", func(t *testing.T) {
+		e, err := setupTestEnv()
+		require.NoError(t, err)
+
+		rec := humaRequest(t, e, http.MethodPost, "/api/v2/tasks/2/duplicate", ``, humaTokenFor(t, &testuser1), "")
+		require.Equal(t, http.StatusCreated, rec.Code, "body: %s", rec.Body.String())
+		assert.NotContains(t, rec.Body.String(), `"target_project_id"`)
+	})
+
+	t.Run("copies into the target project", func(t *testing.T) {
+		e, err := setupTestEnv()
+		require.NoError(t, err)
+
+		rec := humaRequest(t, e, http.MethodPost, "/api/v2/tasks/2/duplicate",
+			`{"target_project_id":10,"keep_done":true,"link_original":false}`, humaTokenFor(t, &testuser1), "")
+		require.Equal(t, http.StatusCreated, rec.Code, "body: %s", rec.Body.String())
+		resp := &models.TaskDuplicate{}
+		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), resp))
+		assert.Equal(t, int64(10), resp.Task.ProjectID)
+		assert.True(t, resp.Task.Done)
+		assert.Empty(t, resp.Task.RelatedTasks)
+	})
+
+	t.Run("info announces the options", func(t *testing.T) {
+		e, err := setupTestEnv()
+		require.NoError(t, err)
+
+		rec := humaRequest(t, e, http.MethodGet, "/api/v2/info", "", "", "")
+		require.Equal(t, http.StatusOK, rec.Code, "body: %s", rec.Body.String())
+		assert.Contains(t, rec.Body.String(), `"task_duplicate_options":true`)
+	})
+}

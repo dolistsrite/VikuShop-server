@@ -29,15 +29,15 @@ import (
 // RegisterTaskDuplicateRoutes wires the task-duplicate action onto the Huma API.
 //
 // TaskDuplicate is a CRUDable Create, so the handler reuses handler.DoCreate
-// (its CanCreate enforces read-source + write-project); the only custom part is
-// taking TaskID from the path rather than a request body.
+// (its CanCreate enforces read-source + write-target); the only custom part is
+// taking TaskID from the path. The body with the options is optional.
 func RegisterTaskDuplicateRoutes(api huma.API) {
 	tags := []string{"tasks"}
 
 	Register(api, huma.Operation{
 		OperationID: "tasks-duplicate",
 		Summary:     "Duplicate a task",
-		Description: "Copies a task — including its labels, assignees, attachments and reminders — into the same project, and records a \"copied from\" relation back to the original. The authenticated user needs read access to the source task and write access to its project. Returns the newly created duplicate.",
+		Description: "Copies a task — including its labels, assignees, attachments and reminders — into the same project, and records a \"copied from\" relation back to the original. The optional body changes this: target_project_id copies into another project (assignees without access to it are skipped), keep_done keeps the done state and link_original=false omits the relation. The authenticated user needs read access to the source task and write access to the project the copy is created in. Returns the newly created duplicate.",
 		Method:      http.MethodPost,
 		Path:        "/tasks/{task}/duplicate",
 		Tags:        tags,
@@ -48,12 +48,19 @@ func init() { AddRouteRegistrar(RegisterTaskDuplicateRoutes) }
 
 func tasksDuplicate(ctx context.Context, in *struct {
 	TaskID int64 `path:"task" doc:"The numeric id of the task to duplicate."`
+	// A pointer keeps the body optional for clients which send none
+	Body *models.TaskDuplicate
 }) (*singleBody[models.TaskDuplicate], error) {
 	a, err := authFromCtx(ctx)
 	if err != nil {
 		return nil, err
 	}
-	td := &models.TaskDuplicate{TaskID: in.TaskID}
+	td := &models.TaskDuplicate{}
+	if in.Body != nil {
+		td = in.Body
+	}
+	td.TaskID = in.TaskID
+	td.Task = nil
 	if err := handler.DoCreate(ctx, td, a); err != nil {
 		return nil, translateDomainError(err)
 	}

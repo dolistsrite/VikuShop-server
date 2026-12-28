@@ -19,6 +19,7 @@ package models
 import (
 	"io"
 	"testing"
+	"time"
 
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/files"
@@ -26,6 +27,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"xorm.io/xorm"
 )
 
 func TestTaskDuplicate(t *testing.T) {
@@ -129,4 +131,158 @@ func TestTaskDuplicate(t *testing.T) {
 		_, err := td.CanCreate(s, &user.User{ID: 1})
 		assert.True(t, IsErrProjectIsArchived(err))
 	})
+
+	t.Run("into other project", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+
+		td := &TaskDuplicate{TaskID: 1, TargetProjectID: 10}
+		can, err := td.CanCreate(s, u)
+		require.NoError(t, err)
+		require.True(t, can)
+		require.NoError(t, td.Create(s, u))
+		assert.Equal(t, int64(10), td.Task.ProjectID)
+
+		// Only the views of the target may hold the copy, with its default bucket
+		buckets := []*TaskBucket{}
+		require.NoError(t, s.Where("task_id = ?", td.Task.ID).Find(&buckets))
+		require.Len(t, buckets, 1)
+		assert.Equal(t, int64(40), buckets[0].ProjectViewID)
+		assert.Equal(t, int64(10), buckets[0].BucketID)
+		assertPositionsOnlyInProject(t, s, td.Task.ID, 10)
+	})
+
+	t.Run("read access on the original suffices for another target", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+
+		// Task 32 is in project 3 which user 1 can only read
+		td := &TaskDuplicate{TaskID: 32, TargetProjectID: 1}
+		can, err := td.CanCreate(s, u)
+		require.NoError(t, err)
+		require.True(t, can)
+		require.NoError(t, td.Create(s, u))
+		assert.Equal(t, int64(1), td.Task.ProjectID)
+		assertPositionsOnlyInProject(t, s, td.Task.ID, 1)
+	})
+
+	t.Run("no read on the original with a writable target", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+
+		td := &TaskDuplicate{TaskID: 41, TargetProjectID: 1}
+		can, err := td.CanCreate(s, u)
+		require.NoError(t, err)
+		assert.False(t, can)
+		require.ErrorIs(t, td.Create(s, u), ErrGenericForbidden{})
+	})
+
+	t.Run("target without write access", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+
+		td := &TaskDuplicate{TaskID: 1, TargetProjectID: 9}
+		can, err := td.CanCreate(s, u)
+		require.NoError(t, err)
+		assert.False(t, can)
+		require.ErrorIs(t, td.Create(s, u), ErrGenericForbidden{})
+	})
+
+	t.Run("target does not exist", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+
+		td := &TaskDuplicate{TaskID: 1, TargetProjectID: 99999}
+		_, err := td.CanCreate(s, u)
+		assert.True(t, IsErrProjectDoesNotExist(err), "got %v", err)
+	})
+
+	t.Run("target archived", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+
+		td := &TaskDuplicate{TaskID: 1, TargetProjectID: 22}
+		_, err := td.CanCreate(s, u)
+		assert.True(t, IsErrProjectIsArchived(err), "got %v", err)
+	})
+
+	t.Run("assignee without access to target is skipped", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+
+		// Task 30 is assigned to users 1 and 2, user 2 cannot see project 10
+		td := &TaskDuplicate{TaskID: 30, TargetProjectID: 10}
+		require.NoError(t, td.Create(s, u))
+
+		assignees := []*TaskAssginee{}
+		require.NoError(t, s.Where("task_id = ?", td.Task.ID).Find(&assignees))
+		require.Len(t, assignees, 1)
+		assert.Equal(t, int64(1), assignees[0].UserID)
+	})
+
+	t.Run("link_original false", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+
+		linkOriginal := false
+		td := &TaskDuplicate{TaskID: 1, LinkOriginal: &linkOriginal}
+		require.NoError(t, td.Create(s, u))
+
+		count, err := s.Where("task_id = ? OR other_task_id = ?", td.Task.ID, td.Task.ID).Count(&TaskRelation{})
+		require.NoError(t, err)
+		assert.Equal(t, int64(0), count)
+	})
+
+	t.Run("keep_done", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+
+		doneAt := time.Date(2020, 1, 2, 3, 4, 5, 0, time.UTC)
+		_, err := s.ID(2).Cols("done_at").Update(&Task{DoneAt: doneAt})
+		require.NoError(t, err)
+
+		// Project 10 has no done bucket in the fixtures
+		done := &Bucket{Title: "Done", ProjectViewID: 40, CreatedByID: 1, Position: 100}
+		_, err = s.Insert(done)
+		require.NoError(t, err)
+		_, err = s.ID(40).Cols("done_bucket_id").Update(&ProjectView{DoneBucketID: done.ID})
+		require.NoError(t, err)
+
+		td := &TaskDuplicate{TaskID: 2, TargetProjectID: 10, KeepDone: true}
+		require.NoError(t, td.Create(s, u))
+		assert.True(t, td.Task.Done)
+		assert.Equal(t, doneAt.Unix(), td.Task.DoneAt.Unix())
+
+		buckets := []*TaskBucket{}
+		require.NoError(t, s.Where("task_id = ?", td.Task.ID).Find(&buckets))
+		require.Len(t, buckets, 1)
+		assert.Equal(t, done.ID, buckets[0].BucketID)
+	})
+
+	t.Run("without keep_done the copy is open", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+
+		td := &TaskDuplicate{TaskID: 2}
+		require.NoError(t, td.Create(s, u))
+		assert.False(t, td.Task.Done)
+		assert.True(t, td.Task.DoneAt.IsZero())
+	})
+}
+
+func loadDuplicateFixtures(t *testing.T) (*xorm.Session, *user.User) {
+	files.InitTestFileFixtures(t)
+	db.LoadAndAssertFixtures(t)
+	return db.NewSession(), &user.User{ID: 1}
+}
+
+func assertPositionsOnlyInProject(t *testing.T, s *xorm.Session, taskID, projectID int64) {
+	positions := []*TaskPosition{}
+	require.NoError(t, s.Where("task_id = ?", taskID).Find(&positions))
+	require.NotEmpty(t, positions)
+	for _, position := range positions {
+		view, err := GetProjectViewByID(s, position.ProjectViewID)
+		require.NoError(t, err)
+		assert.Equal(t, projectID, view.ProjectID)
+	}
 }
