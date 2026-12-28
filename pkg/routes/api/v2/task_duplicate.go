@@ -26,6 +26,15 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 )
 
+// TaskDuplicateOptions is the optional request body of the task duplicate action.
+type TaskDuplicateOptions struct {
+	TargetProjectID int64 `json:"target_project_id,omitempty" doc:"The project to create the copy in. Omit or set to 0 to copy into the project of the original task. Needs write access to that project."`
+	WithSubtasks    bool  `json:"with_subtasks,omitempty" doc:"Also copy all subtasks, recursively, including ones from other projects the user can read. At most 250 tasks can be copied at once."`
+	WithComments    bool  `json:"with_comments,omitempty" doc:"Also copy the comments, keeping their author and dates. Nobody is notified about them."`
+	KeepDone        bool  `json:"keep_done,omitempty" doc:"Copy the done state and done date of the original. By default the copy is open."`
+	LinkOriginal    *bool `json:"link_original,omitempty" doc:"Whether to relate the copy to the original with a \"copied from\" relation. Defaults to true. When false the copy is independent of the original."`
+}
+
 // RegisterTaskDuplicateRoutes wires the task-duplicate action onto the Huma API.
 //
 // TaskDuplicate is a CRUDable Create, so the handler reuses handler.DoCreate
@@ -49,18 +58,20 @@ func init() { AddRouteRegistrar(RegisterTaskDuplicateRoutes) }
 func tasksDuplicate(ctx context.Context, in *struct {
 	TaskID int64 `path:"task" doc:"The numeric id of the task to duplicate."`
 	// A pointer keeps the body optional for clients which send none
-	Body *models.TaskDuplicate
+	Body *TaskDuplicateOptions
 }) (*singleBody[models.TaskDuplicate], error) {
 	a, err := authFromCtx(ctx)
 	if err != nil {
 		return nil, err
 	}
-	td := &models.TaskDuplicate{}
-	if in.Body != nil {
-		td = in.Body
+	td := &models.TaskDuplicate{TaskID: in.TaskID}
+	if o := in.Body; o != nil {
+		td.TargetProjectID = o.TargetProjectID
+		td.WithSubtasks = o.WithSubtasks
+		td.WithComments = o.WithComments
+		td.KeepDone = o.KeepDone
+		td.LinkOriginal = o.LinkOriginal
 	}
-	td.TaskID = in.TaskID
-	td.Task = nil
 	if err := handler.DoCreate(ctx, td, a); err != nil {
 		return nil, translateDomainError(err)
 	}

@@ -24,7 +24,7 @@ import (
 
 func TestRewriteAttachmentURLs(t *testing.T) {
 	taskIDs := map[int64]int64{5: 50, 6: 60}
-	attachmentIDs := map[int64]int64{9: 90, 10: 100}
+	attachments := map[int64]copiedAttachment{9: {ID: 90, OldTaskID: 5}, 10: {ID: 100, OldTaskID: 6}}
 
 	for name, tc := range map[string]struct{ text, expected string }{
 		"v2":                 {`https://x/api/v2/tasks/5/attachments/9`, `https://x/api/v2/tasks/50/attachments/90`},
@@ -34,12 +34,13 @@ func TestRewriteAttachmentURLs(t *testing.T) {
 		"two images":         {`a /tasks/5/attachments/9 b /tasks/6/attachments/10 c`, `a /tasks/50/attachments/90 b /tasks/60/attachments/100 c`},
 		"unknown task":       {`/tasks/7/attachments/9`, `/tasks/7/attachments/9`},
 		"unknown attachment": {`/tasks/5/attachments/11`, `/tasks/5/attachments/11`},
+		"mismatched pair":    {`/tasks/6/attachments/9 /tasks/5/attachments/10`, `/tasks/6/attachments/9 /tasks/5/attachments/10`},
 		"longer ids":         {`/tasks/55/attachments/9 /tasks/5/attachments/99`, `/tasks/55/attachments/9 /tasks/5/attachments/99`},
 		"plain text":         {`task 5 attachment 9`, `task 5 attachment 9`},
 		"empty":              {``, ``},
 	} {
 		t.Run(name, func(t *testing.T) {
-			assert.Equal(t, tc.expected, rewriteAttachmentURLs(tc.text, taskIDs, attachmentIDs))
+			assert.Equal(t, tc.expected, rewriteAttachmentURLs(tc.text, taskIDs, attachments))
 		})
 	}
 }

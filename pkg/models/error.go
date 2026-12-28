@@ -1793,14 +1793,15 @@ func (err ErrTaskDuplicateTooManyTasks) Error() string {
 }
 
 // ErrCodeTaskDuplicateTooManyTasks holds the unique world-error code of this error
-const ErrCodeTaskDuplicateTooManyTasks = 4046
+const ErrCodeTaskDuplicateTooManyTasks = 4047
 
 // HTTPError holds the http error description
 func (err ErrTaskDuplicateTooManyTasks) HTTPError() web.HTTPError {
 	return web.HTTPError{
-		HTTPCode: http.StatusBadRequest,
-		Code:     ErrCodeTaskDuplicateTooManyTasks,
-		Message:  fmt.Sprintf("A task and its subtasks may contain at most %d tasks to be duplicated at once.", err.Max),
+		HTTPCode:   http.StatusBadRequest,
+		Code:       ErrCodeTaskDuplicateTooManyTasks,
+		Message:    fmt.Sprintf("A task and its subtasks may contain at most %d tasks to be duplicated at once.", err.Max),
+		I18nParams: map[string]string{"max": strconv.Itoa(err.Max)},
 	}
 }
 

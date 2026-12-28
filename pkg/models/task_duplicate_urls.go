@@ -25,18 +25,18 @@ import (
 var attachmentURLPathRegex = regexp.MustCompile(`/tasks/(\d+)/attachments/(\d+)`)
 
 // rewriteAttachmentURLs points attachment urls in the text to the copied attachments.
-// Urls are only changed when both their task and their attachment were copied.
-func rewriteAttachmentURLs(text string, taskIDs, attachmentIDs map[int64]int64) string {
+// Urls are only changed when their attachment was copied and belonged to the task in the url.
+func rewriteAttachmentURLs(text string, taskIDs map[int64]int64, attachments map[int64]copiedAttachment) string {
 	return attachmentURLPathRegex.ReplaceAllStringFunc(text, func(match string) string {
 		ids := attachmentURLPathRegex.FindStringSubmatch(match)
 		// An id which does not fit into an int64 parses to a value which is in no map
 		taskID, _ := strconv.ParseInt(ids[1], 10, 64)
 		attachmentID, _ := strconv.ParseInt(ids[2], 10, 64)
 		newTaskID, taskCopied := taskIDs[taskID]
-		newAttachmentID, attachmentCopied := attachmentIDs[attachmentID]
-		if !taskCopied || !attachmentCopied {
+		attachment, attachmentCopied := attachments[attachmentID]
+		if !taskCopied || !attachmentCopied || attachment.OldTaskID != taskID {
 			return match
 		}
-		return "/tasks/" + strconv.FormatInt(newTaskID, 10) + "/attachments/" + strconv.FormatInt(newAttachmentID, 10)
+		return "/tasks/" + strconv.FormatInt(newTaskID, 10) + "/attachments/" + strconv.FormatInt(attachment.ID, 10)
 	})
 }

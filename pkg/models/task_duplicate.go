@@ -32,16 +32,18 @@ type TaskDuplicate struct {
 	// The task id of the task to duplicate
 	TaskID int64 `json:"-" param:"projecttask"`
 
+	// The options below are only offered by the v2 api, which copies them over from its own body struct.
+
 	// The project the copy is created in. 0 means the project of the original task.
-	TargetProjectID int64 `json:"target_project_id,omitempty" doc:"The project to create the copy in. Omit or set to 0 to copy into the project of the original task. Needs write access to that project."`
+	TargetProjectID int64 `json:"-"`
 	// Also copy all subtasks the user can read.
-	WithSubtasks bool `json:"with_subtasks,omitempty" doc:"Also copy all subtasks, recursively, including ones from other projects the user can read. At most 250 tasks can be copied at once."`
+	WithSubtasks bool `json:"-"`
 	// Also copy the comments with their authors and dates.
-	WithComments bool `json:"with_comments,omitempty" doc:"Also copy the comments, keeping their author and dates. Nobody is notified about them."`
+	WithComments bool `json:"-"`
 	// Keep the done state instead of creating an open copy.
-	KeepDone bool `json:"keep_done,omitempty" doc:"Copy the done state and done date of the original. By default the copy is open."`
+	KeepDone bool `json:"-"`
 	// Whether to create the "copied from" relation. nil means true.
-	LinkOriginal *bool `json:"link_original,omitempty" doc:"Whether to relate the copy to the original with a \"copied from\" relation. Defaults to true. When false the copy is independent of the original."`
+	LinkOriginal *bool `json:"-"`
 
 	// The duplicated task
 	Task *Task `json:"duplicated_task,omitempty" readOnly:"true" doc:"The newly created duplicate task, populated by the server in the response."`
@@ -83,16 +85,14 @@ func (td *TaskDuplicate) CanCreate(s *xorm.Session, a web.Auth) (canCreate bool,
 
 // Create duplicates a task
 // @Summary Duplicate a task
-// @Description Copies a task with all its properties (labels, assignees, attachments, references, reminders) into the same project. Creates a "copied from" relation between the new and original task. The optional body changes this: target_project_id copies into another project (assignees without access to it are skipped), with_subtasks also copies all readable subtasks (at most 250 tasks), with_comments copies the comments with their authors and dates, keep_done keeps the done state and link_original=false makes an independent copy without the relation, whose attachment urls point to the copied attachments.
+// @Description Copies a task with all its properties (labels, assignees, attachments, references, reminders) into the same project. Creates a "copied from" relation between the new and original task.
 // @tags task
 // @Accept json
 // @Produce json
 // @Security JWTKeyAuth
 // @Param taskID path int true "The task ID to duplicate"
-// @Param options body models.TaskDuplicate false "Options for the copy"
 // @Success 201 {object} models.TaskDuplicate "The duplicated task."
-// @Failure 400 {object} web.HTTPError "The task has too many subtasks to copy them at once."
-// @Failure 403 {object} web.HTTPError "The user does not have access to the task or the target project."
+// @Failure 403 {object} web.HTTPError "The user does not have access to the task."
 // @Failure 500 {object} models.Message "Internal error"
 // @Router /tasks/{taskID}/duplicate [put]
 func (td *TaskDuplicate) Create(s *xorm.Session, doer web.Auth) (err error) {
@@ -167,7 +167,7 @@ func (td *TaskDuplicate) Create(s *xorm.Session, doer web.Auth) (err error) {
 		}
 	}
 
-	newAttachmentIDs, err := duplicateTaskAttachments(s, newTaskIDs, covers, doer)
+	copiedAttachments, err := duplicateTaskAttachments(s, newTaskIDs, covers, doer)
 	if err != nil {
 		return err
 	}
@@ -185,7 +185,7 @@ func (td *TaskDuplicate) Create(s *xorm.Session, doer web.Auth) (err error) {
 		if !td.independent() {
 			return text
 		}
-		return rewriteAttachmentURLs(text, newTaskIDs, newAttachmentIDs)
+		return rewriteAttachmentURLs(text, newTaskIDs, copiedAttachments)
 	}
 	for _, c := range copies {
 		description := rewriteURLs(c.Description)
