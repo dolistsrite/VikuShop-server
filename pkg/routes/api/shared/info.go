@@ -69,6 +69,8 @@ type VikunjaInfos struct {
 	LeaveSharedProjectsEnabled bool `json:"leave_shared_projects_enabled" doc:"Whether users may remove their own share of a project without being its admin."`
 
 	WritersCanEditCommentsEnabled bool `json:"writers_can_edit_comments_enabled" doc:"Whether users with write access to a task may edit and delete the comments of others on it. Link shares may not."`
+	// TaskDuplicateOptions reports that duplicating a task accepts options.
+	TaskDuplicateOptions bool `json:"task_duplicate_options" doc:"Whether duplicating a task accepts options like target_project_id."`
 }
 
 // AuthInfo describes the authentication methods enabled on this instance.
@@ -170,6 +172,7 @@ func BuildInfo() VikunjaInfos {
 		AllowIconChanges:       config.ServiceAllowIconChanges.GetBool(),
 		ConcurrentWrites:       config.DatabaseType.GetString() != "sqlite",
 		MaxSubtaskDepth:        max(config.ServiceMaxSubtaskDepth.GetInt(), 0),
+		TaskDuplicateOptions:   true,
 		EnabledProFeatures:     proFeatureNames,
 		AvailableMigrators: []string{
 			(&vikunja_file.FileMigrator{}).Name(),

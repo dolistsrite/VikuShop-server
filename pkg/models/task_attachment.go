@@ -81,11 +81,19 @@ func (ta *TaskAttachment) DuplicateTo(s *xorm.Session, taskID int64, a web.Auth)
 	return duplicate, duplicate.attachFile(s, file, a)
 }
 
-func duplicateTaskAttachments(s *xorm.Session, newTaskIDs, covers map[int64]int64, a web.Auth) error {
+// copiedAttachment is the duplicate of an attachment, together with the task the original belonged to.
+type copiedAttachment struct {
+	ID        int64
+	OldTaskID int64
+}
+
+// duplicateTaskAttachments returns the duplicate for each copied attachment, keyed by the old attachment id.
+func duplicateTaskAttachments(s *xorm.Session, newTaskIDs, covers map[int64]int64, a web.Auth) (copied map[int64]copiedAttachment, err error) {
 	var attachments []*TaskAttachment
 	if err := s.In("task_id", slices.Collect(maps.Keys(newTaskIDs))).Asc("file_id").Find(&attachments); err != nil {
-		return err
+		return nil, err
 	}
+	copied = make(map[int64]copiedAttachment, len(attachments))
 	for _, src := range attachments {
 		taskID := newTaskIDs[src.TaskID]
 		duplicate, err := src.DuplicateTo(s, taskID, a)
@@ -93,15 +101,16 @@ func duplicateTaskAttachments(s *xorm.Session, newTaskIDs, covers map[int64]int6
 			continue
 		}
 		if err != nil {
-			return err
+			return nil, err
 		}
+		copied[src.ID] = copiedAttachment{ID: duplicate.ID, OldTaskID: src.TaskID}
 		if covers[src.TaskID] == src.ID {
 			if _, err := s.ID(taskID).Cols("cover_image_attachment_id").Update(&Task{CoverImageAttachmentID: duplicate.ID}); err != nil {
-				return err
+				return nil, err
 			}
 		}
 	}
-	return nil
+	return copied, nil
 }
 
 // NewAttachment creates a new task attachment

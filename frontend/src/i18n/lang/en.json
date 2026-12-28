@@ -1784,6 +1784,7 @@
     "4041": "This task hierarchy is too large to add more subtasks or parent tasks.",
     "4043": "Too many tasks selected for one bulk update.",
     "4046": "Subtasks can only be nested {max} level(s) deep on this server.",
+    "4047": "A copy can contain at most {max} tasks.",
     "6001": "The team name cannot be empty.",
     "6002": "The team does not exist.",
     "6004": "The team already has access to that project.",

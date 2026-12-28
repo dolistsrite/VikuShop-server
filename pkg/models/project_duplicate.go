@@ -392,7 +392,7 @@ func duplicateTasks(s *xorm.Session, doer web.Auth, ld *ProjectDuplicate) (newTa
 
 	log.Debugf("Duplicated all tasks from project %d into %d", ld.ProjectID, ld.Project.ID)
 
-	if err := duplicateTaskAttachments(s, newTaskIDs, covers, doer); err != nil {
+	if _, err := duplicateTaskAttachments(s, newTaskIDs, covers, doer); err != nil {
 		return nil, err
 	}
 
