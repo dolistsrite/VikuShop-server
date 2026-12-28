@@ -2788,6 +2788,10 @@ export type TaskDuplicate = {
      */
     target_project_id?: number;
     /**
+     * Also copy the comments, keeping their author and dates. Nobody is notified about them.
+     */
+    with_comments?: boolean;
+    /**
      * Also copy all subtasks, recursively, including ones from other projects the user can read. At most 250 tasks can be copied at once.
      */
     with_subtasks?: boolean;
@@ -5616,6 +5620,10 @@ export type TaskDuplicateWritable = {
      * The project to create the copy in. Omit or set to 0 to copy into the project of the original task. Needs write access to that project.
      */
     target_project_id?: number;
+    /**
+     * Also copy the comments, keeping their author and dates. Nobody is notified about them.
+     */
+    with_comments?: boolean;
     /**
      * Also copy all subtasks, recursively, including ones from other projects the user can read. At most 250 tasks can be copied at once.
      */

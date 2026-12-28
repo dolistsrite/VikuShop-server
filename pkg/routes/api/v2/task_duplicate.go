@@ -37,7 +37,7 @@ func RegisterTaskDuplicateRoutes(api huma.API) {
 	Register(api, huma.Operation{
 		OperationID: "tasks-duplicate",
 		Summary:     "Duplicate a task",
-		Description: "Copies a task — including its labels, assignees, attachments and reminders — into the same project, and records a \"copied from\" relation back to the original. The optional body changes this: target_project_id copies into another project (assignees without access to it are skipped), with_subtasks also copies all readable subtasks (at most 250 tasks), keep_done keeps the done state and link_original=false omits the relation. The authenticated user needs read access to the source task and write access to the project the copy is created in. Returns the newly created duplicate.",
+		Description: "Copies a task — including its labels, assignees, attachments and reminders — into the same project, and records a \"copied from\" relation back to the original. The optional body changes this: target_project_id copies into another project (assignees without access to it are skipped), with_subtasks also copies all readable subtasks (at most 250 tasks), with_comments copies the comments with their authors and dates, keep_done keeps the done state and link_original=false makes an independent copy: no relation, and attachment urls in descriptions and copied comments point to the copied attachments. The authenticated user needs read access to the source task and write access to the project the copy is created in. Returns the newly created duplicate.",
 		Method:      http.MethodPost,
 		Path:        "/tasks/{task}/duplicate",
 		Tags:        tags,

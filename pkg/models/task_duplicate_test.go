@@ -17,6 +17,7 @@
 package models
 
 import (
+	"context"
 	"io"
 	"net/http"
 	"strconv"
@@ -24,6 +25,7 @@ import (
 	"time"
 
 	"code.vikunja.io/api/pkg/db"
+	"code.vikunja.io/api/pkg/events"
 	"code.vikunja.io/api/pkg/files"
 	"code.vikunja.io/api/pkg/user"
 
@@ -469,6 +471,110 @@ func TestTaskDuplicate(t *testing.T) {
 		require.NoError(t, err)
 		assert.Equal(t, before, after)
 	})
+
+	t.Run("with_comments keeps author and dates", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+		created := time.Date(2019, 3, 4, 5, 6, 7, 0, time.UTC)
+		updated := time.Date(2019, 4, 5, 6, 7, 8, 0, time.UTC)
+		_, err := s.NoAutoTime().Insert(&TaskComment{TaskID: 29, AuthorID: 5, Comment: "on the subtask", Created: created, Updated: updated})
+		require.NoError(t, err)
+		events.ClearDispatchedEvents()
+
+		td := &TaskDuplicate{TaskID: 1, WithSubtasks: true, WithComments: true}
+		require.NoError(t, td.Create(s, u))
+
+		assertCommentsCopied(t, s, 1, td.Task.ID)
+		assertCommentsCopied(t, s, 29, subtaskIDs(t, s, td.Task.ID)[0])
+
+		require.NoError(t, s.Commit())
+		events.DispatchPending(context.Background(), s)
+		assert.Equal(t, 0, events.CountDispatchedEvents((&TaskCommentCreatedEvent{}).Name()))
+	})
+
+	t.Run("without with_comments no comments", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+
+		td := &TaskDuplicate{TaskID: 1}
+		require.NoError(t, td.Create(s, u))
+		count, err := s.Where("task_id = ?", td.Task.ID).Count(&TaskComment{})
+		require.NoError(t, err)
+		assert.Equal(t, int64(0), count)
+	})
+
+	t.Run("independent copy rewrites description and comment urls", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+		// The subtask embeds its own image and one of the parent
+		_, err := s.In("id", 2, 3).Delete(&TaskAttachment{})
+		require.NoError(t, err)
+		subAttachment := &TaskAttachment{TaskID: 29, FileID: 1, CreatedByID: 1}
+		_, err = s.Insert(subAttachment)
+		require.NoError(t, err)
+		text := `<img src="http://x/api/v1/tasks/1/attachments/1"> <img src="http://x/api/v2/tasks/29/attachments/` +
+			strconv.FormatInt(subAttachment.ID, 10) + `"> http://x/tasks/34/attachments/4`
+		_, err = s.ID(29).Cols("description").Update(&Task{Description: text})
+		require.NoError(t, err)
+		_, err = s.Insert(&TaskComment{TaskID: 1, AuthorID: 1, Comment: text})
+		require.NoError(t, err)
+
+		linkOriginal := false
+		td := &TaskDuplicate{TaskID: 1, WithSubtasks: true, WithComments: true, LinkOriginal: &linkOriginal}
+		require.NoError(t, td.Create(s, u))
+		subID := subtaskIDs(t, s, td.Task.ID)[0]
+
+		parentCopy := &TaskAttachment{}
+		has, err := s.Where("task_id = ?", td.Task.ID).Get(parentCopy)
+		require.NoError(t, err)
+		require.True(t, has)
+		subCopy := &TaskAttachment{}
+		has, err = s.Where("task_id = ?", subID).Get(subCopy)
+		require.NoError(t, err)
+		require.True(t, has)
+
+		expected := `<img src="http://x/api/v1/tasks/` + strconv.FormatInt(td.Task.ID, 10) + `/attachments/` + strconv.FormatInt(parentCopy.ID, 10) +
+			`"> <img src="http://x/api/v2/tasks/` + strconv.FormatInt(subID, 10) + `/attachments/` + strconv.FormatInt(subCopy.ID, 10) +
+			`"> http://x/tasks/34/attachments/4`
+		sub, err := GetTaskByIDSimple(s, subID)
+		require.NoError(t, err)
+		assert.Equal(t, expected, sub.Description)
+
+		count, err := s.Where("task_id = ? AND comment = ?", td.Task.ID, expected).Count(&TaskComment{})
+		require.NoError(t, err)
+		assert.Equal(t, int64(1), count)
+		count, err = s.Where("task_id = ? AND comment = ?", 1, text).Count(&TaskComment{})
+		require.NoError(t, err)
+		assert.Equal(t, int64(1), count, "the original comment must stay untouched")
+	})
+
+	t.Run("upstream mode leaves urls", func(t *testing.T) {
+		s, u := loadDuplicateFixtures(t)
+		defer s.Close()
+		text := `<img src="http://x/api/v1/tasks/1/attachments/1">`
+		_, err := s.ID(1).Cols("description").Update(&Task{Description: text})
+		require.NoError(t, err)
+
+		td := &TaskDuplicate{TaskID: 1, WithComments: true}
+		require.NoError(t, td.Create(s, u))
+		assert.Equal(t, text, td.Task.Description)
+	})
+}
+
+func assertCommentsCopied(t *testing.T, s *xorm.Session, originalID, copyID int64) {
+	originals := []*TaskComment{}
+	require.NoError(t, s.Where("task_id = ?", originalID).OrderBy("id asc").Find(&originals))
+	require.NotEmpty(t, originals)
+	copies := []*TaskComment{}
+	require.NoError(t, s.Where("task_id = ?", copyID).OrderBy("id asc").Find(&copies))
+	require.Len(t, copies, len(originals))
+	for i, original := range originals {
+		assert.NotEqual(t, original.ID, copies[i].ID)
+		assert.Equal(t, original.Comment, copies[i].Comment)
+		assert.Equal(t, original.AuthorID, copies[i].AuthorID)
+		assert.Equal(t, original.Created.Unix(), copies[i].Created.Unix())
+		assert.Equal(t, original.Updated.Unix(), copies[i].Updated.Unix())
+	}
 }
 
 func addSubtask(t *testing.T, s *xorm.Session, parentID, childID int64) {

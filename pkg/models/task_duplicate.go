@@ -17,6 +17,7 @@
 package models
 
 import (
+	"maps"
 	"slices"
 
 	"code.vikunja.io/api/pkg/db"
@@ -35,6 +36,8 @@ type TaskDuplicate struct {
 	TargetProjectID int64 `json:"target_project_id,omitempty" doc:"The project to create the copy in. Omit or set to 0 to copy into the project of the original task. Needs write access to that project."`
 	// Also copy all subtasks the user can read.
 	WithSubtasks bool `json:"with_subtasks,omitempty" doc:"Also copy all subtasks, recursively, including ones from other projects the user can read. At most 250 tasks can be copied at once."`
+	// Also copy the comments with their authors and dates.
+	WithComments bool `json:"with_comments,omitempty" doc:"Also copy the comments, keeping their author and dates. Nobody is notified about them."`
 	// Keep the done state instead of creating an open copy.
 	KeepDone bool `json:"keep_done,omitempty" doc:"Copy the done state and done date of the original. By default the copy is open."`
 	// Whether to create the "copied from" relation. nil means true.
@@ -61,7 +64,7 @@ func (td *TaskDuplicate) independent() bool {
 
 // usesOptions reports whether any opt-in field changes the plain duplicate.
 func (td *TaskDuplicate) usesOptions(original *Task) bool {
-	return td.targetProjectID(original) != original.ProjectID || td.KeepDone || td.independent() || td.WithSubtasks
+	return td.targetProjectID(original) != original.ProjectID || td.KeepDone || td.independent() || td.WithSubtasks || td.WithComments
 }
 
 // CanCreate checks if a user has the permission to duplicate a task
@@ -162,7 +165,8 @@ func (td *TaskDuplicate) Create(s *xorm.Session, doer web.Auth) (err error) {
 		}
 	}
 
-	if err := duplicateTaskAttachments(s, newTaskIDs, covers, doer); err != nil {
+	newAttachmentIDs, err := duplicateTaskAttachments(s, newTaskIDs, covers, doer)
+	if err != nil {
 		return err
 	}
 	if err := copyTaskReferences(s, newTaskIDs); err != nil {
@@ -170,6 +174,29 @@ func (td *TaskDuplicate) Create(s *xorm.Session, doer web.Auth) (err error) {
 	}
 	if td.WithSubtasks {
 		if err := copySubtaskRelations(s, doer, newTaskIDs); err != nil {
+			return err
+		}
+	}
+
+	// An independent copy must not point to the originals' attachments, they may be deleted
+	rewriteURLs := func(text string) string {
+		if !td.independent() {
+			return text
+		}
+		return rewriteAttachmentURLs(text, newTaskIDs, newAttachmentIDs)
+	}
+	for _, c := range copies {
+		description := rewriteURLs(c.Description)
+		if description == c.Description {
+			continue
+		}
+		c.Description = description
+		if _, err := s.ID(c.ID).Cols("description").Update(&Task{Description: description}); err != nil {
+			return err
+		}
+	}
+	if td.WithComments {
+		if err := copyTaskComments(s, newTaskIDs, rewriteURLs); err != nil {
 			return err
 		}
 	}
@@ -213,6 +240,24 @@ func (td *TaskDuplicate) newCopy(original *Task, projectID int64, assignees []*u
 		newTask.DoneAt = original.DoneAt
 	}
 	return newTask
+}
+
+// copyTaskComments inserts the comments directly, so nobody gets notified about them.
+func copyTaskComments(s *xorm.Session, newTaskIDs map[int64]int64, rewrite func(string) string) error {
+	comments := []*TaskComment{}
+	if err := s.In("task_id", slices.Collect(maps.Keys(newTaskIDs))).OrderBy("id asc").Find(&comments); err != nil {
+		return err
+	}
+	for _, comment := range comments {
+		comment.ID = 0
+		comment.TaskID = newTaskIDs[comment.TaskID]
+		comment.Comment = rewrite(comment.Comment)
+		// Keep the original timestamps
+		if _, err := s.NoAutoTime().Insert(comment); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // lockForDuplicate locks what the copy writes to. The original only needs write access when the copy
