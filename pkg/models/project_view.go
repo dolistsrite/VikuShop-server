@@ -511,8 +511,25 @@ func createDefaultKanbanBuckets(s *xorm.Session, a web.Auth, p *ProjectView, add
 		if err != nil {
 			return
 		}
+		err = moveDoneTasksToDoneBucket(s, p)
 	}
 
+	return
+}
+
+// moveDoneTasksToDoneBucket is meant for freshly seeded views only: every done
+// task in the view is moved, wherever it currently is.
+func moveDoneTasksToDoneBucket(s *xorm.Session, pv *ProjectView) (err error) {
+	_, err = s.
+		Where(builder.And(
+			builder.Eq{"project_view_id": pv.ID},
+			builder.In("task_id", builder.
+				Select("id").
+				From("tasks").
+				Where(builder.Eq{"done": true})),
+		)).
+		Cols("bucket_id").
+		Update(&TaskBucket{BucketID: pv.DoneBucketID})
 	return
 }
 

@@ -98,6 +98,51 @@ func TestSavedFilter_Create(t *testing.T) {
 	})
 }
 
+func TestSavedFilter_CreatePlacesDoneTasksInDoneBucket(t *testing.T) {
+	db.LoadAndAssertFixtures(t)
+	s := db.NewSession()
+	defer s.Close()
+
+	sf := &SavedFilter{
+		Title:   "Project 1",
+		Filters: &TaskCollection{Filter: "project = 1"},
+	}
+	require.NoError(t, sf.Create(s, &user.User{ID: 1}))
+
+	view := &ProjectView{}
+	exists, err := s.
+		Where("project_id = ? AND view_kind = ?", getProjectIDFromSavedFilterID(sf.ID), ProjectViewKindKanban).
+		Get(view)
+	require.NoError(t, err)
+	require.True(t, exists)
+	require.Equal(t, BucketConfigurationModeManual, view.BucketConfigurationMode)
+	require.NotZero(t, view.DoneBucketID)
+
+	tasks := []*Task{}
+	require.NoError(t, s.Where("project_id = ?", 1).Find(&tasks))
+	taskBuckets := []*TaskBucket{}
+	require.NoError(t, s.Where("project_view_id = ?", view.ID).Find(&taskBuckets))
+	require.Len(t, taskBuckets, len(tasks))
+
+	bucketByTask := make(map[int64]int64, len(taskBuckets))
+	for _, tb := range taskBuckets {
+		bucketByTask[tb.TaskID] = tb.BucketID
+	}
+
+	var done, open int
+	for _, task := range tasks {
+		if task.Done {
+			done++
+			assert.Equal(t, view.DoneBucketID, bucketByTask[task.ID], "done task %d", task.ID)
+			continue
+		}
+		open++
+		assert.Equal(t, view.DefaultBucketID, bucketByTask[task.ID], "open task %d", task.ID)
+	}
+	assert.Positive(t, done)
+	assert.Positive(t, open)
+}
+
 func TestSavedFilter_ReadOne(t *testing.T) {
 	user1 := &user.User{ID: 1}
 	db.LoadAndAssertFixtures(t)
