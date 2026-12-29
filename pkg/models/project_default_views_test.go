@@ -210,7 +210,8 @@ func TestTasksWithoutKanbanView(t *testing.T) {
 		assert.Equal(t, storedViewTitles(t, s, 1), storedViewTitles(t, s, pd.Project.ID))
 	})
 
-	// Upstream behaviour of a new kanban view, pinned because list-only projects make it common.
+	// A kanban view added later puts done tasks into its done bucket (fix/kanban-done-bucket-291),
+	// pinned because list-only projects make adding the board later common.
 	t.Run("kanban view added later", func(t *testing.T) {
 		s, p, task := setup(t)
 		require.NoError(t, (&Task{ID: task.ID, Title: task.Title, ProjectID: p.ID, Done: true}).Update(s, u))
@@ -222,7 +223,7 @@ func TestTasksWithoutKanbanView(t *testing.T) {
 		has, err := s.Where("task_id = ? AND project_view_id = ?", task.ID, kanban.ID).Get(placed)
 		require.NoError(t, err)
 		require.True(t, has)
-		assert.Equal(t, kanban.DefaultBucketID, placed.BucketID)
+		assert.Equal(t, kanban.DoneBucketID, placed.BucketID)
 
 		for _, done := range []bool{false, true} {
 			require.NoError(t, (&Task{ID: task.ID, Title: task.Title, ProjectID: p.ID, Done: done}).Update(s, u))

@@ -175,8 +175,8 @@ func TestListOnlyProjectsInterplay(t *testing.T) {
 
 		kanban := &ProjectView{Title: "Kanban", ProjectID: p.ID, ViewKind: ProjectViewKindKanban, BucketConfigurationMode: BucketConfigurationModeManual}
 		require.NoError(t, kanban.Create(s, u))
-		// The done parent starts in the default bucket, as upstream places all tasks.
-		require.Equal(t, []int64{kanban.DefaultBucketID}, bucketsOf(t, s, parent))
+		// The done parent starts in the done bucket (fix/kanban-done-bucket-291).
+		require.Equal(t, []int64{kanban.DoneBucketID}, bucketsOf(t, s, parent))
 
 		setDone(t, s, child, false)
 		assertDone(t, s, parent, false)
