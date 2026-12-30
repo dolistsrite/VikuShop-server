@@ -64,6 +64,8 @@ const (
 	ServiceEnableLinkSharing              Key = `service.enablelinksharing`
 	ServiceAutoDoneParentTask             Key = `service.autodoneparenttask`
 	ServiceAllowLeavingSharedProjects     Key = `service.allowleavingsharedprojects`
+	ServiceMobileWeb                      Key = `service.mobileweb`
+	ServiceMobileWebRedirect              Key = `service.mobilewebredirect`
 	ServiceNotifyOnProjectShare           Key = `service.notifyonprojectshare`
 	ServiceEnableRegistration             Key = `service.enableregistration`
 	ServiceEnableTaskAttachments          Key = `service.enabletaskattachments`
@@ -409,6 +411,8 @@ func initDefaultConfig() {
 	ServiceEnableLinkSharing.setDefault(true)
 	ServiceAutoDoneParentTask.setDefault(false)
 	ServiceAllowLeavingSharedProjects.setDefault(false)
+	ServiceMobileWeb.setDefault(false)
+	ServiceMobileWebRedirect.setDefault(false)
 	ServiceNotifyOnProjectShare.setDefault(false)
 	ServiceEnableRegistration.setDefault(true)
 	ServiceEnableTaskAttachments.setDefault(true)
