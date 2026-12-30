@@ -11,6 +11,7 @@ import SearchPage from './pages/SearchPage.vue'
 import SmartListPage from './pages/SmartListPage.vue'
 import StartPage from './pages/StartPage.vue'
 import TaskFormPage from './pages/TaskFormPage.vue'
+import {useSession} from './stores/session'
 
 // The paths mirror the classic web's, so that a redirect only puts /m in front.
 export const routes: RouteRecordRaw[] = [
@@ -32,5 +33,10 @@ export const routes: RouteRecordRaw[] = [
 ]
 
 export function createAppRouter(history: RouterHistory) {
-	return createRouter({history, routes})
+	const router = createRouter({history, routes})
+	router.beforeEach((to) => {
+		if (to.name === 'login' || to.name === 'oidc-callback' || useSession().signedIn) return true
+		return {name: 'login', query: to.fullPath === '/' ? {} : {next: to.fullPath}}
+	})
+	return router
 }

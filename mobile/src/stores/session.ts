@@ -29,8 +29,9 @@ export const useSession = defineStore('session', () => {
 	}
 
 	async function logout() {
-		await auth.logout()
-		signedIn.value = false
+		const done = await auth.logout()
+		if (done) signedIn.value = false
+		return done
 	}
 
 	return {signedIn, start, login, finishOidc, logout}

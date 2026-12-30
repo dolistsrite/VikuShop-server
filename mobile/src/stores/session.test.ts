@@ -41,7 +41,7 @@ describe('session', () => {
 		serve(() => json(200, {token: jwt(1)}))
 		const session = await store()
 
-		expect(await session.login('anna', 'secret')).toBe('ok')
+		expect(await session.login('anna', 'secret')).toEqual({status: 'ok'})
 		expect(session.signedIn).toBe(true)
 		await session.logout()
 		expect(session.signedIn).toBe(false)

@@ -11,7 +11,7 @@ describe('login', () => {
 		const calls = serve(() => json(200, {token: jwt(1)}))
 		const {getToken, login} = await load()
 
-		expect(await login('anna', 'secret')).toBe('ok')
+		expect(await login('anna', 'secret')).toEqual({status: 'ok'})
 		expect(calls[0]).toMatchObject({method: 'POST', url: '/api/v2/login'})
 		expect(calls[0]!.body).toEqual({username: 'anna', password: 'secret', long_token: true})
 		expect(getToken()).toBe(jwt(1))
@@ -21,8 +21,8 @@ describe('login', () => {
 		const calls = serve(() => json(412, {code: 1017}))
 		const {login} = await load()
 
-		expect(await login('anna', 'secret')).toBe('totp')
-		expect(await login('anna', 'secret', '000000')).toBe('error')
+		expect(await login('anna', 'secret')).toEqual({status: 'totp'})
+		expect(await login('anna', 'secret', '000000')).toMatchObject({status: 'error', error: {code: 1017}})
 		expect(calls[1]!.body).toMatchObject({totp_passcode: '000000'})
 	})
 
@@ -30,7 +30,7 @@ describe('login', () => {
 		const calls = serve(() => json(403, {code: 1011}))
 		const {getToken, login} = await load()
 
-		expect(await login('anna', 'wrong')).toBe('error')
+		expect(await login('anna', 'wrong')).toMatchObject({status: 'error', error: {code: 1011, status: 403}})
 		expect(getToken()).toBeNull()
 		expect(calls).toHaveLength(1)
 	})
@@ -61,13 +61,23 @@ describe('logout', () => {
 		expect(getToken()).toBeNull()
 	})
 
-	it('removes the token also when the server cannot be reached', async () => {
+	it('clears localStorage like the classic web', async () => {
+		serve(() => json(200, {}))
+		localStorage.setItem('token', jwt(1))
+		localStorage.setItem('mobile.list.1', '{}')
+		const {logout} = await load()
+
+		expect(await logout()).toBe(true)
+		expect(localStorage.length).toBe(0)
+	})
+
+	it('stays signed in when the server cannot be reached', async () => {
 		serve(() => Promise.reject(new TypeError('offline')))
 		localStorage.setItem('token', jwt(1))
 		const {getToken, logout} = await load()
 
-		await logout()
-		expect(getToken()).toBeNull()
+		expect(await logout()).toBe(false)
+		expect(getToken()).toBe(jwt(1))
 	})
 })
 

@@ -24,3 +24,204 @@ textarea {
 	color: inherit;
 	font: inherit;
 }
+
+/* Type and measures of the app (Material 3, the mocks at 1 px = 1 dp). */
+body {
+	font-size: 16px;
+	letter-spacing: 0.01em;
+}
+
+a {
+	color: var(--primary);
+}
+
+h1,
+p {
+	margin: 0;
+}
+
+button {
+	background: none;
+	border: 0;
+	padding: 0;
+	cursor: pointer;
+	text-align: start;
+}
+
+button:disabled {
+	cursor: default;
+}
+
+.page {
+	max-width: 640px;
+	min-height: 100dvh;
+	margin: 0 auto;
+}
+
+.page.narrow {
+	max-width: 400px;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 32px 16px;
+}
+
+.topbar {
+	display: flex;
+	align-items: center;
+	height: 56px;
+	padding: 0 4px;
+}
+
+.topbar-title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	padding-inline-start: 4px;
+	font-size: 22px;
+	font-weight: 400;
+}
+
+.iconbtn {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 48px;
+	border-radius: 24px;
+	color: var(--on-surface-variant);
+}
+
+.notice {
+	margin: 8px 16px;
+	color: var(--error);
+	font-size: 14px;
+}
+
+.stack {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.button {
+	height: 52px;
+	min-width: 64px;
+	padding: 0 24px;
+	border-radius: 26px;
+	background: var(--primary);
+	color: var(--on-primary);
+	font-size: 16px;
+	font-weight: 500;
+	text-align: center;
+}
+
+.button.tonal {
+	background: var(--secondary-container);
+	color: var(--on-secondary-container);
+}
+
+.button:disabled {
+	background: color-mix(in srgb, var(--on-surface) 12%, transparent);
+	color: color-mix(in srgb, var(--on-surface) 38%, transparent);
+}
+
+.links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	justify-content: center;
+}
+
+/* An outlined field with its name in the frame. */
+.field {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	height: 48px;
+	padding: 0 12px;
+	border: 1px solid var(--outline);
+	border-radius: 4px;
+}
+
+.field:focus-within {
+	border-color: var(--primary);
+	box-shadow: 0 0 0 1px var(--primary);
+}
+
+.field-label {
+	position: absolute;
+	top: -9px;
+	inset-inline-start: 8px;
+	max-width: calc(100% - 12px);
+	overflow: hidden;
+	padding: 0 4px;
+	background: var(--surface);
+	color: var(--on-surface-variant);
+	font-size: 12px;
+	line-height: 16px;
+	white-space: nowrap;
+}
+
+.field input,
+.field select,
+.field textarea {
+	width: 100%;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	outline: none;
+	background: transparent;
+	font-size: 16px;
+}
+
+.card {
+	margin: 0 8px 8px;
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--surface-container) 55%, var(--surface));
+}
+
+.row {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	width: 100%;
+	min-height: 48px;
+	padding: 0 16px;
+	color: var(--on-surface);
+	text-decoration: none;
+}
+
+.row + .row::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	inset-inline: 16px;
+	height: 1px;
+	background: var(--outline-variant);
+}
+
+.row-title {
+	flex: 1;
+	min-width: 0;
+}
+
+.row > .icon {
+	margin-inline-end: 2px;
+}
+
+.account-name {
+	padding: 8px 16px 16px;
+	font-size: 22px;
+}
+
+.login-title {
+	text-align: center;
+	font-size: 24px;
+}

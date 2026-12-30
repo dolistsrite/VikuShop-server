@@ -19,27 +19,36 @@ async function signIn(path: string, body: unknown): Promise<void> {
 	saveToken(token)
 }
 
-export async function login(u: string, p: string, totp?: string): Promise<'ok' | 'totp' | 'error'> {
+// error: why the server refused, for the text shown.
+export type LoginResult = {status: 'ok' | 'totp'} | {status: 'error', error: ApiError}
+
+export async function login(u: string, p: string, totp?: string): Promise<LoginResult> {
 	try {
 		// Always "stay signed in", as the app.
 		await signIn('/login', {username: u, password: p, totp_passcode: totp, long_token: true})
-		return 'ok'
+		return {status: 'ok'}
 	} catch (e) {
-		return !totp && e instanceof ApiError && e.code === TOTP_REQUIRED ? 'totp' : 'error'
+		if (!(e instanceof ApiError)) throw e
+		return !totp && e.code === TOTP_REQUIRED ? {status: 'totp'} : {status: 'error', error: e}
 	}
 }
 
-export async function logout(): Promise<void> {
+// False if the server could not end the session: the cookie would sign in
+// again, so the session stays.
+export async function logout(): Promise<boolean> {
 	let providerLogout = ''
 	try {
 		// Ends the session on the server, which clears the refresh cookie.
 		const answer = await api<{oidc_logout_url?: string}>('POST', '/logout')
 		providerLogout = answer.oidc_logout_url ?? ''
-	} catch {
-		// The session expires by itself.
+	} catch (e) {
+		if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) return false
 	}
 	removeToken()
+	// As the classic web, on the same origin.
+	localStorage.clear()
 	if (/^https?:\/\//i.test(providerLogout)) location.href = providerLogout
+	return true
 }
 
 const redirectUrl = (provider: string) => `${location.origin}/m/auth/openid/${provider}`
