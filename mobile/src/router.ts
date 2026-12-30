@@ -33,7 +33,7 @@ export const routes: RouteRecordRaw[] = [
 ]
 
 export function createAppRouter(history: RouterHistory) {
-	const router = createRouter({history, routes})
+	const router = createRouter({history, routes, scrollBehavior: (_to, _from, saved) => saved ?? {top: 0}})
 	router.beforeEach((to) => {
 		if (to.name === 'login' || to.name === 'oidc-callback' || useSession().signedIn) return true
 		return {name: 'login', query: to.fullPath === '/' ? {} : {next: to.fullPath}}

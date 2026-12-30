@@ -17,9 +17,16 @@ const back = useBack()
 		>
 			<AppIcon name="arrow_back" />
 		</button>
-		<h1 class="topbar-title">
+		<h1
+			v-if="title"
+			class="topbar-title"
+		>
 			{{ title }}
 		</h1>
+		<span
+			v-else
+			class="topbar-title"
+		/>
 		<slot />
 	</header>
 </template>
