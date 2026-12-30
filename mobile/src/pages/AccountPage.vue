@@ -30,7 +30,6 @@ function classic() {
 async function logout() {
 	error.value = ''
 	if (await session.logout()) {
-		users.clear()
 		await router.replace('/login')
 	} else {
 		error.value = 'Keine Verbindung zum Server: Du bist noch angemeldet.'

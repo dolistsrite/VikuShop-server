@@ -2,6 +2,7 @@
 // project_list_model.dart, the tree of packages/vikunja_logic task_tree.dart
 // and the article counts of the app's tasks_dao.dart.
 import type {Task} from '../api/types'
+import {startReached} from './dates'
 
 export interface Article {
 	task: Task
@@ -78,14 +79,21 @@ export function buildArticles(tasks: Task[], {showDone = false}: ArticleOptions 
 	const byId = new Map(tasks.map((t) => [t.id, t]))
 	const hasOpenBelow = (node: Node): boolean =>
 		node.children.some((child) => !child.task.done || hasOpenBelow(child))
+	// Counted from the relation: done subtasks need not be loaded.
+	const counts = (task: Task) => {
+		const below = task.related_tasks?.subtask ?? []
+		return {
+			subtaskCount: below.length,
+			openSubtaskCount: below.filter((t) => !(byId.get(t.id) ?? t).done).length,
+		}
+	}
 	const article = ({task, depth, children}: Node): Article => ({
 		task,
 		depth,
 		children: children
 			.filter((child) => showDone || !child.task.done || hasOpenBelow(child))
 			.map(article),
-		subtaskCount: children.length,
-		openSubtaskCount: children.filter((child) => !child.task.done).length,
+		...counts(task),
 	})
 
 	if (!showDone) {
@@ -97,16 +105,27 @@ export function buildArticles(tasks: Task[], {showDone = false}: ArticleOptions 
 		buildTree(top.filter((t) => t.done === done), byId).map(article))
 }
 
-// The "n open" of the lists: the tasks on top of their project that are open
-// themselves or have an open subtask; subtasks never count. A done entry that
-// was not loaded counts through the relation of its open subtask.
-export function openArticleCount(tasks: Task[]): number {
+export interface OpenArticle {
+	// The entry; a done one that was not loaded is only its relation's stub.
+	task: Task
+	// The open subtasks below it.
+	openBelow: Task[]
+}
+
+// The entries the "n open" counts: the tasks on top of their project that are
+// open themselves or have an open subtask; subtasks never count.
+export function openArticles(tasks: Task[]): OpenArticle[] {
 	const byId = new Map(tasks.map((t) => [t.id, t]))
 	// Only a parent in the same project nests a task.
 	const parentsOf = (task: Task): Task[] => (task.related_tasks?.parenttask ?? [])
 		.filter((p) => p.project_id === task.project_id)
 		.map((p) => byId.get(p.id) ?? p)
-	const counted = new Set<number>()
+	const entries = new Map<number, OpenArticle>()
+	const entry = (task: Task) => {
+		let found = entries.get(task.id)
+		if (!found) entries.set(task.id, found = {task, openBelow: []})
+		return found
+	}
 	for (const task of tasks) {
 		if (task.done) continue
 		const seen = new Set([task.id])
@@ -115,7 +134,8 @@ export function openArticleCount(tasks: Task[]): number {
 			const current = pending.pop()!
 			const parents = parentsOf(current)
 			if (parents.length === 0) {
-				counted.add(current.id)
+				const found = entry(current)
+				if (current.id !== task.id) found.openBelow.push(task)
 				continue
 			}
 			for (const parent of parents) {
@@ -126,5 +146,25 @@ export function openArticleCount(tasks: Task[]): number {
 			}
 		}
 	}
-	return counted.size
+	return [...entries.values()]
+}
+
+export const openArticleCount = (tasks: Task[]): number => openArticles(tasks).length
+
+// startedArticleCount of the app's started_counts.dart: how many entries of the
+// project show with "Erst ab Startdatum".
+export function startedArticleCount(articles: OpenArticle[], projectId: number, now: Date): number {
+	return articles.filter(({task, openBelow}) => {
+		if (task.project_id !== projectId || !startReached(task, now)) return false
+		if (!task.done) return true
+		const byId = new Map(openBelow.map((t) => [t.id, t]))
+		const shows = (below: Task, seen: Set<number>): boolean => startReached(below, now)
+			&& (below.related_tasks?.parenttask ?? []).every((parent) => {
+				const up = byId.get(parent.id)
+				if (!up || seen.has(up.id)) return true
+				seen.add(up.id)
+				return shows(up, seen)
+			})
+		return openBelow.some((below) => shows(below, new Set([below.id])))
+	}).length
 }

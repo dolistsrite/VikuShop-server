@@ -1,15 +1,23 @@
 <script setup lang="ts">
 import {watch} from 'vue'
 import {RouterView, useRoute, useRouter} from 'vue-router'
+import {useProjects} from './stores/projects'
 import {useSession} from './stores/session'
+import {useUser} from './stores/user'
 
 const session = useSession()
 const router = useRouter()
 const route = useRoute()
 
 // The session ended under the page: refused refresh, or signed out in another tab.
+const projects = useProjects()
+const users = useUser()
 watch(() => session.signedIn, (signedIn) => {
-	if (signedIn || route.name === 'login') return
+	if (signedIn) return
+	// Nothing of this user stays for the next one.
+	projects.clear()
+	users.clear()
+	if (route.name === 'login') return
 	const next = ['/', '/account'].includes(route.fullPath) ? undefined : route.fullPath
 	void router.replace({name: 'login', query: next ? {next} : {}})
 })
