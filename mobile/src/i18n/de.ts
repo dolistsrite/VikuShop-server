@@ -65,7 +65,9 @@ export const de = {
 	sortBy: 'Sortieren nach',
 	searchSortDefault: 'Standard',
 	noResults: 'Nichts gefunden',
-	noResultsBody: (query: string) => `Nichts auf diesem Gerät passt zu „${query}“.`,
+	noResultsBody: (query: string) => `Nichts passt zu „${query}“.`,
+	searchStart: 'In allen Listen suchen',
+	searchStartHint: 'z. B. *Aldi für Angebote eines Ladens',
 	moreTasks: (count: number) => `${count} ${count === 1 ? 'weitere Aufgabe passt' : 'weitere Aufgaben passen'}. Tipp mehr, um die Suche einzugrenzen.`,
 	sortNames: {
 		manual: 'Manuell',
