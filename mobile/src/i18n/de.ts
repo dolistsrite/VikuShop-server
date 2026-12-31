@@ -134,8 +134,8 @@ export const de = {
 	trashSubtask: (title: string) => `„${title}“ wird für alle in den Papierkorb verschoben. Dort lässt sie sich 30 Tage lang wiederherstellen.`,
 
 	// Dates of the rows.
-	spanToday: 'Heute',
-	spanTomorrow: 'Morgen',
+	spanToday: 'heute',
+	spanTomorrow: 'morgen',
 	from: (date: string) => `ab ${date}`,
 	until: (date: string) => `bis ${date}`,
 	dueToday: 'heute',

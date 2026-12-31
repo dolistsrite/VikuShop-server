@@ -14,15 +14,15 @@ describe('spanText', () => {
 	})
 
 	it('shows a start alone while ahead, for a subtask also afterwards', () => {
-		expect(span(at(2026, 12, 31), null)).toBe('ab Morgen')
+		expect(span(at(2026, 12, 31), null)).toBe('ab morgen')
 		expect(span(at(2027, 1, 4), null)).toBe('ab 04.01.27')
 		expect(span(at(2026, 12, 1), null)).toBe('')
 		expect(span(at(2026, 12, 1), null, {}, true)).toBe('01.12.26')
-		expect(span(at(2026, 12, 30), null, {}, true)).toBe('Heute')
+		expect(span(at(2026, 12, 30), null, {}, true)).toBe('heute')
 	})
 
 	it('shows an end alone while not over, or for a done task', () => {
-		expect(span(null, at(2026, 12, 30))).toBe('bis Heute')
+		expect(span(null, at(2026, 12, 30))).toBe('bis heute')
 		expect(span(null, at(2026, 12, 1))).toBe('')
 		expect(span(null, at(2026, 12, 1), {done: true})).toBe('bis 01.12.26')
 		expect(span('0001-01-01T00:00:00Z', null)).toBe('')
