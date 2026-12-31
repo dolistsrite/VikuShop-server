@@ -33,7 +33,7 @@ const number = (value: unknown) => typeof value === 'string' ? Number(value) : u
 const from = {id: number(route.params.id), project: number(route.query.project), parent: number(route.query.parent)}
 
 const {error} = useLoad(() => store.load(key, from))
-const {asking, decide} = useUnsavedGuard(() => store.dirty)
+const {asking, decide} = useUnsavedGuard(store.loses)
 
 const draft = computed(() => store.draft?.key === key ? store.draft : null)
 const readonly = computed(() => draft.value?.project.max_permission === 0)

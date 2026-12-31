@@ -5,7 +5,8 @@ import {useDraft} from '../stores/draft'
 import {useProjects} from '../stores/projects'
 import {useSearch} from '../stores/search'
 
-// Away from the page of a deleted task, back to the list it was opened from.
+// Away from the page of a deleted task, to what it was opened from; opened by
+// its address, to its main task or else its list.
 export function useLeaveDeleted() {
 	const router = useRouter()
 	const draft = useDraft()
@@ -15,33 +16,16 @@ export function useLeaveDeleted() {
 
 	// kept: what to say on the page it ends on.
 	return (task: Task, deleted: number[], kept: string[] = []) => {
-		const list = `/projects/${task.project_id}`
-		const previous = window.history.state?.back as string | null | undefined
-		// Nothing is left to save or to ask about.
-		draft.reset()
+		// Nothing of this task is left to save or to ask about.
+		draft.drop(deleted)
 
 		const stays = (t: Task) => !deleted.includes(t.id)
 		projects.forget(deleted)
 		if (search.found) search.found = {...search.found, hits: search.found.hits.filter(stays), parents: search.found.parents.filter(stays)}
 
-		const say = () => {
-			notices.next = kept
-		}
-		if (!previous) {
-			say()
-			return void router.replace(list)
-		}
-		if (!/^\/tasks\/\d/.test(previous)) {
-			say()
-			return router.back()
-		}
-		// The main task's page lies in between: past it.
-		const stop = router.afterEach(() => {
-			stop()
-			say()
-			if (window.history.state?.back) router.back()
-			else void router.replace(list)
-		})
-		router.back()
+		notices.next = kept
+		if (window.history.state?.back) return router.back()
+		const main = task.related_tasks?.parenttask?.find((t) => stays(t as Task))
+		void router.replace(main ? `/tasks/${main.id}` : `/projects/${task.project_id}`)
 	}
 }

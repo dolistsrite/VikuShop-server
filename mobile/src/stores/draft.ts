@@ -1,6 +1,7 @@
 // The form being filled in: it outlives the pages that pick labels and people.
 import {defineStore} from 'pinia'
 import {computed, ref} from 'vue'
+import type {RouteLocationNormalized} from 'vue-router'
 import {getProject} from '../api/projects'
 import {addAssignee, addSubtask, createTask, getTask, patchTask, removeAssignee} from '../api/tasks'
 import {ApiError} from '../api/http'
@@ -24,6 +25,8 @@ export interface Draft {
 	formatted: boolean
 	base: Form
 	form: Form
+	// The end was set by the Sunday rule and follows the start.
+	autoEnd: boolean
 	// A new task that exists already, when a later step failed, with what was
 	// written of it.
 	created: {id: number, title: string, form: Form} | null
@@ -33,6 +36,23 @@ export interface Draft {
 const ALREADY = [4008, 4021, 8001]
 
 const copyOf = (form: Form) => JSON.parse(JSON.stringify(form)) as Form
+
+// What the form of a task is filled with again, once it was read anew.
+function filled(task: Task, sub: boolean) {
+	const offers = offersShown(task, sub)
+	const base = formOf(task, offers, '')
+	return {original: task, offers, base, form: copyOf(base), formatted: plainDescription(task.description ?? '') === null, autoEnd: false}
+}
+
+interface FormAddress {
+	id?: number
+	project?: number
+	parent?: number
+}
+
+// A form reached from the task's own form: a subtask of it, listed or new.
+const isBelow = (of: Draft, {id, parent}: FormAddress) => !!of.original &&
+	(parent === of.original.id || !!of.original.related_tasks?.subtask?.some((t) => t.id === id))
 
 async function ensure(write: Promise<unknown>) {
 	try {
@@ -57,16 +77,32 @@ async function creator(): Promise<User[]> {
 export const useDraft = defineStore('draft', () => {
 	const draft = ref<Draft | null>(null)
 	const projects = useProjects()
-	// The end was set by the Sunday rule and follows the start.
-	let autoEnd = false
+	// The main task's form while one of its subtasks is open over it, with what
+	// was not saved there.
+	const above = ref<Draft | null>(null)
 	// Addresses only the newest load.
 	let loading = 0
 
-	async function load(key: string, from: {id?: number, project?: number, parent?: number}) {
+	// Back on the main task's form: what was typed there is kept, the rest is
+	// read again, the subtasks above all.
+	async function comeBack() {
+		draft.value = above.value
+		above.value = null
+		const turn = ++loading
+		const {original, parent} = draft.value!
+		const fresh = await getTask(original!.id).catch(() => null)
+		if (turn !== loading || !fresh) return
+		const d = draft.value!
+		if (dirty.value) d.original = {...d.original!, related_tasks: fresh.related_tasks}
+		else Object.assign(d, filled(fresh, !!parent))
+	}
+
+	async function load(key: string, from: FormAddress) {
 		if (draft.value?.key === key) return
+		if (above.value?.key === key) return comeBack()
+		above.value = draft.value && isBelow(draft.value, from) ? draft.value : null
 		draft.value = null
 		const turn = ++loading
-		autoEnd = false
 		const original = from.id ? await getTask(from.id).catch((e) => {
 			// Deleted elsewhere: the cached lists still have it.
 			if (e instanceof ApiError && e.status === 404) projects.forget([from.id!])
@@ -93,11 +129,22 @@ export const useDraft = defineStore('draft', () => {
 			formatted: plainDescription(original?.description ?? '') === null,
 			base,
 			form: structuredClone(base),
+			autoEnd: false,
 			created: null,
 		}
 	}
 
-	const dirty = computed(() => !!draft.value && isDirty(draft.value.form, draft.value.base))
+	const changed = (d: Draft | null) => !!d && isDirty(d.form, d.base)
+	const dirty = computed(() => changed(draft.value))
+
+	// Whether leaving, for another address or altogether, would lose something.
+	function loses(to?: RouteLocationNormalized) {
+		if (!to) return dirty.value || changed(above.value)
+		const number = (value: unknown) => typeof value === 'string' ? Number(value) : undefined
+		// Going down to a subtask keeps this form.
+		if (draft.value && isBelow(draft.value, {id: number(to.params.id), parent: number(to.query.parent)})) return false
+		return dirty.value || (to.fullPath !== above.value?.key && changed(above.value))
+	}
 	// What would be written; empty while there is no title.
 	const title = computed(() => {
 		const d = draft.value
@@ -108,12 +155,13 @@ export const useDraft = defineStore('draft', () => {
 	// #159/#73 of the app: a start set ends an empty end on the Sunday after
 	// it; removing the start takes back only such an end.
 	function setStart(start: string) {
-		const form = draft.value!.form
+		const d = draft.value!
+		const form = d.form
 		const before = form.start
 		form.start = start
-		if (start && start !== before && (!form.end || autoEnd)) {
+		if (start && start !== before && (!form.end || d.autoEnd)) {
 			form.end = sundayDay(start)
-			autoEnd = true
+			d.autoEnd = true
 		} else if (!start && before && form.end === sundayDay(before)) {
 			form.end = ''
 		}
@@ -121,7 +169,7 @@ export const useDraft = defineStore('draft', () => {
 
 	function setEnd(end: string) {
 		draft.value!.form.end = end
-		autoEnd = false
+		draft.value!.autoEnd = false
 	}
 
 	async function savePeople(id: number, form: Form, has: Pick<Form, 'labels' | 'assignees'>) {
@@ -177,7 +225,17 @@ export const useDraft = defineStore('draft', () => {
 	function reset() {
 		loading++
 		draft.value = null
+		above.value = null
 	}
 
-	return {draft, dirty, title, canSave, load, setStart, setEnd, save, toggleSubtask, reset}
+	// The open form's task is deleted; a main task's form above it stays,
+	// without what went.
+	function drop(deleted: number[]) {
+		loading++
+		draft.value = null
+		const related = above.value?.original?.related_tasks
+		if (related?.subtask) related.subtask = related.subtask.filter((t) => !deleted.includes(t.id))
+	}
+
+	return {draft, dirty, title, canSave, loses, load, setStart, setEnd, save, toggleSubtask, reset, drop}
 })

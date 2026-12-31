@@ -4,14 +4,15 @@ import {onBeforeRouteLeave, onBeforeRouteUpdate, type RouteLocationNormalized} f
 const PICKERS = ['pick-labels', 'pick-people']
 
 // Asks before changes are thrown away: on the way to another page, and on
-// closing or reloading the tab.
-export function useUnsavedGuard(dirty: () => boolean) {
+// closing or reloading the tab. `dirty` is asked for the page to go to, or for
+// none on leaving altogether.
+export function useUnsavedGuard(dirty: (to?: RouteLocationNormalized) => boolean) {
 	const asking = ref(false)
 	let answer: ((discard: boolean) => void) | null = null
 
 	function guard(to: RouteLocationNormalized) {
 		// The pickers are part of the form; a lost session cannot be stayed.
-		if (PICKERS.includes(to.name as string) || to.name === 'login' || !dirty()) return true
+		if (PICKERS.includes(to.name as string) || to.name === 'login' || !dirty(to)) return true
 		asking.value = true
 		return new Promise<boolean>((resolve) => {
 			answer?.(false)
