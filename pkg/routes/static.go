@@ -31,6 +31,7 @@ import (
 	"text/template"
 
 	"code.vikunja.io/api/frontend"
+	"code.vikunja.io/api/mobile"
 	"code.vikunja.io/api/pkg/config"
 
 	etaggenerator "github.com/hhsnopek/etag"
@@ -288,5 +289,8 @@ func setupStaticFrontendFilesHandler(e *echo.Echo) {
 		},
 	}))
 
+	if config.ServiceMobileWeb.GetBool() {
+		e.Use(mobileWeb(mobile.Files, config.ServiceMobileWebRedirect.GetBool()))
+	}
 	e.Use(static())
 }
