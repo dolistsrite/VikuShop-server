@@ -106,6 +106,15 @@ describe('edit a subtask', () => {
 		expect(sundayAfter(new Date(2027, 0, 4)).getDate()).toBe(10)
 	})
 
+	it('takes a date the picker only reports with "change", as iOS resets one', async () => {
+		server(routes())
+		const {app} = await open('/tasks/2')
+		const due = app.find('[name=due_date]')
+		;(due.element as HTMLInputElement).value = '2027-02-03'
+		await due.trigger('change')
+		expect(app.findAll('.tile-value')[1]!.text()).toBe('03.02.27')
+	})
+
 	it('picks labels and people on pages of their own and saves them by their endpoints', async () => {
 		const calls = server(routes())
 		const {app, router} = await open('/tasks/2')
