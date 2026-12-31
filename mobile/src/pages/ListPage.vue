@@ -136,6 +136,7 @@ const color = computed(() => project.value?.hex_color ? `#${project.value.hex_co
 				@toggle="doneOpen = !doneOpen"
 			>
 				<ArticleList
+					chunked
 					:articles="done"
 					:folded="pref.folded"
 					@done="toggleDone"

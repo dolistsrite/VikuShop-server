@@ -14,3 +14,11 @@ describe('iOS', () => {
 		expect(rule('html:has(.form-footer)')).toContain('scroll-padding-bottom')
 	})
 })
+
+// Android's browsers reload on a pull from the top; the draft is in memory.
+describe('pull to refresh', () => {
+	it('is off on the form and on the pages that pick for it', () => {
+		const found = /(?:^|\n)html:has\(\.form-page\),\nhtml:has\(\[data-page\^='pick-'\]\) \{([^}]*)\}/.exec(css)?.[1]
+		expect(found).toContain('overscroll-behavior-y: contain')
+	})
+})
