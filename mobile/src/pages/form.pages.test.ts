@@ -189,6 +189,24 @@ describe('main tasks', () => {
 	})
 })
 
+describe('subtasks in the form of their task', () => {
+	it('are ticked and opened again with their circle', async () => {
+		let done = false
+		const calls = server({...routes(), 'PATCH /tasks/2': () => json(200, {...get(2), done: (done = !done)})})
+		const {app} = await open('/tasks/1')
+		const circle = () => app.find('[data-field=subtasks] [data-testid=done]')
+		expect(circle().attributes('aria-checked')).toBe('false')
+		await circle().trigger('click')
+		await flushPromises()
+		expect(circle().attributes('aria-checked')).toBe('true')
+		await circle().trigger('click')
+		await flushPromises()
+		expect(circle().attributes('aria-checked')).toBe('false')
+		expect(writes(calls)).toEqual([['PATCH /tasks/2', {done: true}], ['PATCH /tasks/2', {done: false}]])
+		expect(saveButton(app).disabled).toBe(true)
+	})
+})
+
 describe('new', () => {
 	it('creates a subtask in the parent\'s list and links it, once', async () => {
 		let tries = 0

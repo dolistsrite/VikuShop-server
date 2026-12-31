@@ -13,6 +13,9 @@ export function readDate(value: string | null | undefined): Date | null {
 export const listTasks = (query?: Query) => apiAllPages<Task>('/tasks', query)
 export const projectTasks = (projectId: number, query?: Query) =>
 	apiAllPages<Task>(`/projects/${projectId}/tasks`, query)
+// How many there are, without loading them.
+export const countTasks = async (projectId: number, query?: Query) =>
+	(await api<{total: number}>('GET', `/projects/${projectId}/tasks`, {query: {...query, per_page: '1'}})).total
 // Only through a view do tasks carry their position.
 export const viewTasks = (projectId: number, viewId: number, query?: Query) =>
 	apiAllPages<Task>(`/projects/${projectId}/views/${viewId}/tasks`, query)

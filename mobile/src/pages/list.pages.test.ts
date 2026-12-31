@@ -27,6 +27,8 @@ function routes(max_permission = 2) {
 		'GET /projects?expand=permissions': page([{...project, max_permission}]),
 		'GET /projects/5/views/9/tasks?filter=done = false': list(false),
 		'GET /projects/5/tasks?filter=done = true': list(true),
+		'GET /projects/5/tasks?filter=done = true&per_page=1': () =>
+			json(200, {items: [], total: tasks.filter((t) => t.done).length}),
 		'PATCH /tasks/4': () => patch(4),
 		'PATCH /tasks/7': () => patch(7),
 	}
@@ -87,6 +89,28 @@ describe('list page', () => {
 		expect(writes(calls)).toEqual([['PATCH /tasks/4', {done: true}]])
 		expect(titles(app)).not.toContain('Butter')
 		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (2)')
+	})
+
+	it('loads all done ones once, not again after ticking or coming back', async () => {
+		const calls = server(routes())
+		const full = () => calls.filter((c) => c.url.includes('done+%3D+true') && !c.url.includes('per_page')).length
+		const {app, router} = await open('/projects/5')
+		expect(full()).toBe(1)
+		await app.findAll('[data-testid=done]')[2]!.trigger('click')
+		await flushPromises()
+		await router.push('/account')
+		await router.push('/projects/5')
+		await flushPromises()
+		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (2)')
+		expect(full()).toBe(1)
+
+		// Ticked by someone else.
+		tasks = tasks.map((t) => t.id === 6 ? {...t, done: true} : t)
+		await router.push('/account')
+		await router.push('/projects/5')
+		await flushPromises()
+		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (3)')
+		expect(full()).toBe(2)
 	})
 
 	it('keeps the done ones folded away; their circle opens them again', async () => {

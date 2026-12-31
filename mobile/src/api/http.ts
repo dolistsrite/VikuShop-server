@@ -7,6 +7,7 @@ export {ApiError}
 
 // The server's "missing, malformed, expired or otherwise invalid token".
 const INVALID_TOKEN = 11
+const PARALLEL = 6
 const MAX_PAGES = 200
 
 export type Query = Record<string, string | string[]>
@@ -74,15 +75,26 @@ interface Page<T> {
 // read ends at the last page or at one without a new id.
 export async function apiAllPages<T>(path: string, query: Query = {}): Promise<T[]> {
 	const all = new Map<unknown, T>()
-	for (let page = 1; page <= MAX_PAGES; page++) {
-		const {items, total_pages} = await api<Page<T>>('GET', path, {query: {...query, page: String(page)}})
+	const get = (page: number) => api<Page<T>>('GET', path, {query: {...query, page: String(page)}})
+	// True if the page held something new: a server that ignores "page" ends the loop.
+	const add = ({items}: Page<T>) => {
 		const before = all.size
 		for (const item of items ?? []) {
 			const id = (item as {id?: unknown}).id ?? item
 			if (!all.has(id)) all.set(id, item)
 		}
-		if (all.size === before || page >= total_pages) return [...all.values()]
+		return all.size > before
 	}
-	console.warn(`${path}: stopped after ${MAX_PAGES} pages`)
+
+	const first = await get(1)
+	add(first)
+	const last = Math.min(first.total_pages, MAX_PAGES)
+	// The pages after the first several at a time: a long list has dozens.
+	for (let page = 2; page <= last; page += PARALLEL) {
+		const count = Math.min(PARALLEL, last - page + 1)
+		const pages = await Promise.all(Array.from({length: count}, (_, i) => get(page + i)))
+		if (!pages.map(add).some(Boolean)) break
+	}
+	if (first.total_pages > MAX_PAGES) console.warn(`${path}: stopped after ${MAX_PAGES} pages`)
 	return [...all.values()]
 }

@@ -733,22 +733,39 @@ button.tile:focus-visible {
 	padding: 0 16px 16px;
 }
 
+.subtask-row {
+	display: flex;
+	align-items: flex-start;
+	margin-inline-start: -10px;
+}
+
 .subtask {
 	display: flex;
+	flex: 1;
 	flex-direction: column;
 	justify-content: center;
+	min-width: 0;
 	min-height: 48px;
-	padding: 4px 0 4px 44px;
+	padding: 4px 0 4px 10px;
+	overflow-wrap: anywhere;
 	color: var(--on-surface);
 	text-decoration: none;
 }
 
-.subtask.done .task-title {
+.subtask-row.done .circle {
+	border-color: var(--primary);
+	background: var(--primary);
+	color: var(--on-primary);
+}
+
+.subtask-row.done .task-title {
 	color: var(--on-surface-variant);
 	text-decoration: line-through;
 }
 
 .subtask.add {
+	flex: none;
+	padding-inline-start: 44px;
 	flex-direction: row;
 	align-items: center;
 	justify-content: flex-start;

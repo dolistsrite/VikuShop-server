@@ -2,7 +2,7 @@
 import {computed, ref} from 'vue'
 import {useRoute} from 'vue-router'
 import {getProject} from '../api/projects'
-import {projectTasks, viewTasks} from '../api/tasks'
+import {countTasks, projectTasks, viewTasks} from '../api/tasks'
 import type {Project} from '../api/types'
 import ArticleList from '../components/ArticleList.vue'
 import DoneSection from '../components/DoneSection.vue'
@@ -35,13 +35,19 @@ async function load() {
 	const view = found.views?.find((v) => v.view_kind === 'list')
 	const query = {filter: 'done = false'}
 	const open = await (view ? viewTasks(id, view.id, query) : projectTasks(id, query))
-	store.lists[id] = {open, done: store.lists[id]?.done ?? []}
-	// After the open ones are shown: only needed for "Erledigt (n)".
-	store.lists[id] = {open, done: await projectTasks(id, {filter: 'done = true'})}
+	store.lists[id] = {open, done: store.lists[id]?.done ?? [], doneTotal: store.lists[id]?.doneTotal ?? null}
+	// After the open ones are shown: the done ones are only loaded again if
+	// their number changed, as thousands of them take dozens of requests.
+	const filter = {filter: 'done = true'}
+	const total = await countTasks(id, filter)
+	if (total !== store.lists[id]!.doneTotal) {
+		const done = await projectTasks(id, filter)
+		store.lists[id] = {open: store.lists[id]!.open, done, doneTotal: total}
+	}
 }
 
 const {error, reload} = useLoad(load)
-const {failed, toggleDone, toggleFavorite} = useTaskActions(reload)
+const {failed, toggleDone, toggleFavorite} = useTaskActions(reload, store.apply)
 
 const tasks = computed(() => store.lists[id])
 const all = computed(() => tasks.value ? [...tasks.value.open, ...tasks.value.done] : [])
@@ -104,7 +110,7 @@ const color = computed(() => project.value?.hex_color ? `#${project.value.hex_co
 				@fold="toggleFold(pref, $event)"
 			/>
 			<DoneSection
-				v-if="DONE_SECTION_ALWAYS || pref.showDone"
+				v-if="tasks.doneTotal !== null && (DONE_SECTION_ALWAYS || pref.showDone)"
 				:count="done.length"
 				:open="doneOpen"
 				@toggle="doneOpen = !doneOpen"
