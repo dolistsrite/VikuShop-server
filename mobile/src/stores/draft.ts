@@ -3,10 +3,11 @@ import {defineStore} from 'pinia'
 import {computed, ref} from 'vue'
 import {getProject} from '../api/projects'
 import {addAssignee, addSubtask, createTask, getTask, patchTask, removeAssignee} from '../api/tasks'
+import {ApiError} from '../api/http'
 import {addLabel, removeLabel} from '../api/labels'
 import type {Project, Task} from '../api/types'
 import {plainDescription} from '../domain/description'
-import {added, changedFields, type Form, formOf, isDirty, offersShown, sundayDay, titleOf, titleValid} from '../domain/form'
+import {added, changedFields, type Form, formOf, isDirty, offersShown, sundayDay, titleOf} from '../domain/form'
 import {titleWithoutLeadingCount} from '../domain/offerTitle'
 import {useProjects} from './projects'
 
@@ -23,6 +24,17 @@ export interface Draft {
 	form: Form
 	// A new task that exists already, when a later step failed.
 	createdId: number | null
+}
+
+// "Already there": relation, assignee, label. An earlier try got that far.
+const ALREADY = [4008, 4021, 8001]
+
+async function ensure(write: Promise<unknown>) {
+	try {
+		await write
+	} catch (e) {
+		if (!(e instanceof ApiError && ALREADY.includes(e.code!))) throw e
+	}
 }
 
 export const useDraft = defineStore('draft', () => {
@@ -62,12 +74,12 @@ export const useDraft = defineStore('draft', () => {
 	}
 
 	const dirty = computed(() => !!draft.value && isDirty(draft.value.form, draft.value.base))
-	const canSave = computed(() => {
+	// What would be written; empty while there is no title.
+	const title = computed(() => {
 		const d = draft.value
-		if (!d) return false
-		if (!d.original) return titleOf(d.form, null, d.offers) !== '' && d.form.product.trim() !== ''
-		return dirty.value && titleValid(d.form, d.original, d.offers)
+		return d ? titleOf(d.form, d.original, d.offers, !!d.parent) : ''
 	})
+	const canSave = computed(() => title.value !== '' && (!draft.value!.original || dirty.value))
 
 	// #159/#73 of the app: a start set ends an empty end on the Sunday after
 	// it; removing the start takes back only such an end.
@@ -89,9 +101,9 @@ export const useDraft = defineStore('draft', () => {
 	}
 
 	async function savePeople(id: number, d: Draft) {
-		for (const labelId of added(d.form.labels, d.base.labels)) await addLabel(id, labelId)
+		for (const labelId of added(d.form.labels, d.base.labels)) await ensure(addLabel(id, labelId))
 		for (const labelId of added(d.base.labels, d.form.labels)) await removeLabel(id, labelId)
-		for (const userId of added(d.form.assignees, d.base.assignees)) await addAssignee(id, userId)
+		for (const userId of added(d.form.assignees, d.base.assignees)) await ensure(addAssignee(id, userId))
 		for (const userId of added(d.base.assignees, d.form.assignees)) await removeAssignee(id, userId)
 	}
 
@@ -100,32 +112,24 @@ export const useDraft = defineStore('draft', () => {
 	async function save() {
 		const d = draft.value!
 		if (d.original) {
-			const changed = changedFields(d.form, d.base, d.original, d.offers)
+			const changed = changedFields(d.form, d.base, d.original, d.offers, !!d.parent)
 			if (Object.keys(changed).length) await patchTask(d.original.id, changed)
 			await savePeople(d.original.id, d)
-			if (d.original.done) projects.outdate(d.original.project_id)
 		} else {
 			if (d.createdId === null) {
-				const fields = changedFields(d.form, formOf(null, d.offers), null, d.offers)
-				const title = titleOf(d.form, null, d.offers)
+				const fields = changedFields(d.form, formOf(null, d.offers), null, d.offers, !!d.parent)
+				const title = titleOf(d.form, null, d.offers, !!d.parent)
 				d.createdId = (await createTask(d.project.id, {...fields, title})).id
 			}
 			await savePeople(d.createdId, d)
-			if (d.parent) await addSubtask(d.parent.id, d.createdId)
+			if (d.parent) await ensure(addSubtask(d.parent.id, d.createdId))
 		}
 		d.base = structuredClone(JSON.parse(JSON.stringify(d.form)) as Form)
 	}
 
 	// The circle of a subtask in the form of its task; written at once.
 	async function toggleSubtask(subtask: Task) {
-		const parent = draft.value!.original!
-		const after = await patchTask(subtask.id, {done: !subtask.done})
-		subtask.done = after.done
-		projects.apply({
-			...subtask,
-			done_at: after.done_at,
-			related_tasks: {parenttask: [{...parent, related_tasks: null}]},
-		})
+		subtask.done = (await patchTask(subtask.id, {done: !subtask.done})).done
 	}
 
 	function reset() {
@@ -133,5 +137,5 @@ export const useDraft = defineStore('draft', () => {
 		draft.value = null
 	}
 
-	return {draft, dirty, canSave, load, setStart, setEnd, save, toggleSubtask, reset}
+	return {draft, dirty, title, canSave, load, setStart, setEnd, save, toggleSubtask, reset}
 })

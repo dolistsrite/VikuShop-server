@@ -4,7 +4,15 @@ import type {Label, Task, TaskWrite, User} from '../api/types'
 import {sundayAfter} from './dates'
 import {descriptionHtml, plainDescription} from './description'
 import {type Offer, type OfferUnit} from './offer'
-import {composeOfferTitle, readOfferTitle, splitOfferTitle} from './offerTitle'
+import {
+	composeOfferTitle,
+	hasOfferParts,
+	leadingDot,
+	readLegacyOfferTitle,
+	readOfferTitle,
+	splitOfferTitle,
+	tagsWithoutLabel,
+} from './offerTitle'
 
 export interface Form {
 	// The product with offer fields, otherwise the whole title.
@@ -55,15 +63,36 @@ function dateOf(day: string, end: boolean): Date | null {
 
 export const sundayDay = (start: string) => dayOf(sundayAfter(dateOf(start, false)!))
 
+// The title as the app's edit page reads it (task_edit_page.dart).
+export function readTaskOffer(task: Task) {
+	const legacy = readLegacyOfferTitle(task.title)
+	if (legacy) {
+		const offer: Offer = {...legacy.offer, count: legacy.offer.count ?? 1}
+		return {product: legacy.product, offer, legacy: true, tags: legacy.tags, date: legacy.date}
+	}
+	const read = readOfferTitle(task.title)
+	// Only "@", "×" and dots, as an older edit left them, are no product.
+	const emptied = hasOfferParts(read.offer) && /^[@×·\s]*$/.test(read.product)
+	return {
+		product: emptied ? '' : read.product,
+		offer: read.offer,
+		legacy: emptied,
+		tags: [] as string[],
+		date: undefined,
+	}
+}
+
 // Offer fields: for subtasks, and for a main task whose title is an offer
 // already.
 export function offersShown(task: Task | null, subtask: boolean): boolean {
 	if (subtask) return true
-	return !!task && (readOfferTitle(task.title).offer.price !== undefined || splitOfferTitle(task.title) !== null)
+	return !!task && (readLegacyOfferTitle(task.title) !== null
+		|| readOfferTitle(task.title).offer.price !== undefined
+		|| splitOfferTitle(task.title) !== null)
 }
 
 export function formOf(task: Task | null, offers: boolean, prefill = ''): Form {
-	const read = task && offers ? readOfferTitle(task.title) : null
+	const read = task && offers ? readTaskOffer(task) : null
 	const description = task?.description ?? ''
 	return {
 		product: read?.product ?? task?.title ?? prefill,
@@ -81,23 +110,31 @@ export function formOf(task: Task | null, offers: boolean, prefill = ''): Form {
 	}
 }
 
-export function titleOf(form: Form, original: Task | null, offers: boolean): string {
+// Empty while there is none to write.
+export function titleOf(form: Form, original: Task | null, offers: boolean, subtask: boolean): string {
 	if (!offers) return form.product === original?.title ? original.title : form.product.trim()
-	if (original) {
-		// Unchanged, an older title stays byte for byte.
-		const read = readOfferTitle(original.title)
-		if (form.product === read.product && sameOffer(offerOf(form), read.offer)) return original.title
-	}
-	return composeOfferTitle(form.product.trim(), offerOf(form))
+	const offer = offerOf(form)
+	const name = form.product.trim()
+	if (!original) return name ? composeOfferTitle(name, offer) : ''
+	// Unchanged, an older title stays byte for byte.
+	const read = readTaskOffer(original)
+	if (form.product === read.product && sameOffer(offer, read.offer)) return original.title
+	// A price or a full pack can stand without a product.
+	const full = offer.price !== undefined || (offer.amount !== undefined && offer.unit !== undefined)
+	if (!name && !(full && (read.legacy || subtask))) return ''
+	const composed = composeOfferTitle(name, offer)
+	const head = composed.replace(leadingDot, '')
+	if (!read.legacy) return name ? composed : head
+	// What stood behind the offer stays; a "#shop" only while no label is named
+	// like it.
+	const tags = tagsWithoutLabel(read.tags, form.labels.map((l) => l.title))
+	return [head, ...tags, ...read.date ? [read.date] : []].join(' · ')
 }
 
-export const titleValid = (form: Form, original: Task | null, offers: boolean) =>
-	titleOf(form, original, offers) === original?.title || form.product.trim() !== ''
-
 // The fields that differ from what was loaded.
-export function changedFields(form: Form, base: Form, original: Task | null, offers: boolean): Partial<TaskWrite> {
+export function changedFields(form: Form, base: Form, original: Task | null, offers: boolean, subtask: boolean): Partial<TaskWrite> {
 	const changed: Partial<TaskWrite> = {}
-	const title = titleOf(form, original, offers)
+	const title = titleOf(form, original, offers, subtask)
 	if (title !== original?.title) changed.title = title
 	if (form.start !== base.start) changed.start_date = dateOf(form.start, false)
 	if (form.due !== base.due) changed.due_date = dateOf(form.due, true)

@@ -176,6 +176,97 @@ describe('edit a subtask', () => {
 	})
 })
 
+// subtask_legacy_edit_test.dart of the app.
+describe('older offer titles', () => {
+	const aldi = {labels: [{id: 4, title: 'Aldi', hex_color: ''}]}
+	const fields = (app: App) => ['product', 'count', 'amount', 'price'].map((n) => value(app, n))
+	async function edit(title: string, over: Partial<Task>, values: Record<string, string>) {
+		const calls = server(routes(title, over))
+		const {app} = await open('/tasks/2')
+		for (const [name, v] of Object.entries(values)) await set(app, name, v)
+		await save(app)
+		return writes(calls)
+	}
+
+	it.each([
+		['Milch · 1× 1L @ 1,29€ (1,29€/L) · #Aldi · 30.11.26', {labels: []}, '1,39', 'Milch · 1× 1L @ 1,39€ (1,39€/L) · #Aldi · 30.11.26'],
+		['0,99 € · 1 l · #Aldi · 30.11.26', aldi, '1,29', '1× 1L @ 1,29€ (1,29€/L) · 30.11.26'],
+		['0,99 € · 1 l · #Aldi', {labels: []}, '1,29', '1× 1L @ 1,29€ (1,29€/L) · #Aldi'],
+		['1× 1L @ 1,09€ (1,09€/L) · 30.11.26', aldi, '1,19', '1× 1L @ 1,19€ (1,19€/L) · 30.11.26'],
+		['@ · 1× 1L @ 0,99€ (0,99€/L)', aldi, '1,19', '1× 1L @ 1,19€ (1,19€/L)'],
+	])('"%s" keeps what stands behind the offer', async (title, over, price, expected) => {
+		expect(await edit(title, over, {price})).toEqual([['PATCH /tasks/2', {title: expected}]])
+	})
+
+	it('opens them in the fields and writes no title for another change', async () => {
+		const calls = server(routes('0,99 € · 1 l · #Aldi', aldi))
+		const {app} = await open('/tasks/2')
+		expect(fields(app)).toEqual(['', '1', '1', '0,99'])
+		expect(saveButton(app).disabled).toBe(true)
+		await set(app, 'priority', '2')
+		await save(app)
+		expect(writes(calls)).toEqual([['PATCH /tasks/2', {priority: 2}]])
+	})
+
+	it('saves nothing when a field goes back to what it was', async () => {
+		server(routes('1,49 € · 180 g · #Aldi · 30.11.26', aldi))
+		const {app} = await open('/tasks/2')
+		await set(app, 'price', '2')
+		await set(app, 'price', '1,49')
+		expect(saveButton(app).disabled).toBe(true)
+	})
+
+	it('wants a name once neither price nor pack is left', async () => {
+		server(routes('0,99 € · 1 l · #Aldi', aldi))
+		const {app} = await open('/tasks/2')
+		await set(app, 'price', '')
+		await set(app, 'amount', '')
+		expect(saveButton(app).disabled).toBe(true)
+		expect(app.text()).toContain('Gib einen Titel ein.')
+	})
+})
+
+describe('saving again after a step failed', () => {
+	const already = (code: number, status = 400) => () => json(status, {status, code})
+
+	it('takes what is there already for done', async () => {
+		const calls = server({
+			...routes(),
+			'POST /tasks/2/labels': already(8001),
+			'POST /tasks/2/assignees': already(4021),
+		})
+		const {app, router} = await open('/tasks/2')
+		await app.find('[data-field=labels]').trigger('click')
+		await flushPromises()
+		await app.find('input[value="4"]').setValue(true)
+		await router.push('/tasks/2')
+		await flushPromises()
+		await app.find('[data-field=assignees]').trigger('click')
+		await flushPromises()
+		await app.find('input[value="7"]').setValue(true)
+		await router.push('/tasks/2')
+		await flushPromises()
+		await save(app)
+		expect(writes(calls)).toHaveLength(2)
+		expect(router.currentRoute.value.path).toBe('/')
+	})
+
+	it('takes a subtask that is linked already for linked', async () => {
+		const calls = server({...routes(), 'POST /tasks/1/relations': already(4008, 409)})
+		const {app, router} = await open('/tasks/new?parent=1')
+		await save(app)
+		expect(writes(calls)).toHaveLength(2)
+		expect(router.currentRoute.value.path).toBe('/')
+	})
+
+	it('still reports other refusals', async () => {
+		server({...routes(), 'POST /tasks/1/relations': already(4010)})
+		const {app} = await open('/tasks/new?parent=1')
+		await save(app)
+		expect(app.find('[role=alert]').exists()).toBe(true)
+	})
+})
+
 describe('main tasks', () => {
 	it('have a title and no offer fields, show their list and subtasks', async () => {
 		server(routes())

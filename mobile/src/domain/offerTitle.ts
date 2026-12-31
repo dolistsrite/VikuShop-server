@@ -1,6 +1,5 @@
-// Port of app/lib/features/offers/application/offer_title.dart, without the
-// reading of older formats for showing (readLegacyOfferTitle and on top of
-// it), which the web does not have yet.
+// Port of app/lib/features/offers/application/offer_title.dart, without
+// offerTitleInText and priceTitleAsOffer, which only the app shows.
 import {
 	allMatches,
 	blank,
@@ -225,4 +224,168 @@ function readLegacy(raw: string): ReadOffer {
 		.replace(dashes ? /^(?:·|[-–]\s+)\s*|(?:\s*·|\s+[-–])$/g : /^·\s*|\s*·$/g, '')
 		.trim()
 	return {product, offer}
+}
+
+export interface LegacyOffer {
+	// Maybe empty.
+	product: string
+	offer: Offer
+	// What stays behind the offer: the tags no label is named like, then the date.
+	tail: string[]
+	// Every "#shop", as written.
+	tags: string[]
+	date?: string
+}
+
+// An older title ("0,99 € · 1 l · #Aldi") shown as composeOfferTitle writes it,
+// with what stays behind the offer; any other title as it is.
+export function legacyOfferTitleFolded(title: string, labels: string[] = []): string {
+	const read = readLegacyOfferTitle(title, labels)
+	if (!read) return title
+	let composed = composeOfferTitle(read.product, read.offer)
+	if (read.product === '') composed = composed.replace(leadingDot, '')
+	return [composed, ...read.tail].join(separator)
+}
+
+export const leadingDot = /^\s*·\s*/
+
+// The tags no label of the task is named like, any case.
+export function tagsWithoutLabel(tags: string[], labels: string[]): string[] {
+	const known = new Set(labels.map((name) => name.toLowerCase()))
+	return tags.filter((tag) => !known.has(tag.slice(1).toLowerCase()))
+}
+
+// The parts of an older title, or null for any title that is no such one. A
+// canonical offer followed by tags and a date, as an edit of an older title
+// writes it, reads the same way.
+export function readLegacyOfferTitle(title: string, labels: string[] = []): LegacyOffer | null {
+	let plain = euroSign(title.replace(wordJoiner, ''))
+	// "4,99 EUR - 500 g - #Aldi": blank-dash-blank parts an older title like
+	// " · ", only with a price in it.
+	if (!plain.includes(separator) && offerPricePattern.test(plain) && isDashOffer(plain)) {
+		plain = plain.split(dashSeparator).join(separator)
+	}
+	if (!plain.includes(separator)) {
+		// A canonical offer with no product and no tail.
+		const bare = plain.trim()
+		const offer = writtenByApp(bare) ? readTail(bare) : null
+		if (!offer) return readWithoutSeparator(plain, labels)
+		return {product: '', offer, tail: [], tags: []}
+	}
+	const written = canonicalWithTail(plain)
+	if (written) {
+		return {
+			product: withoutAtJunk(written.product),
+			offer: written.offer,
+			tail: [...tagsWithoutLabel(written.tags, labels), ...written.date ? [written.date] : []],
+			tags: written.tags,
+			date: written.date,
+		}
+	}
+	const split = splitOfferTitle(plain)
+	// "@ · 1× …" and "Milch · @ · 1× …", which an older edit left behind.
+	if (split && writtenByApp(split.offer) && withoutAtJunk(split.product) !== split.product) {
+		const offer = readTail(split.offer)
+		if (offer) return {product: withoutAtJunk(split.product), offer, tail: [], tags: []}
+	}
+	// A tail with "@" or "×" is the written offer of a canonical title
+	// ("Gutschein 10€ · 1× @ 9,50€"): it stays whatever stands before it.
+	if (split && (readLegacy(split.product).offer.price === undefined || writtenByApp(split.offer))) return null
+	const dateMatch = trailingDate.exec(plain)
+	const read = readLegacy(dateMatch ? plain.slice(0, dateMatch.index) : plain)
+	const price = read.offer.price
+	if (price === undefined) return null
+	const tags: string[] = []
+	const product = read.product
+		.replace(/(?:^|\s)(#\S+)/g, (_, tag: string) => {
+			tags.push(tag)
+			return ' '
+		})
+		.replace(/\s+/g, ' ')
+		.trim()
+		.replace(/(?:\s*·){2,}/g, ' ·')
+		.replace(/^[\s·]+|[\s·]+$/g, '')
+	// The written offer must read back as the same price.
+	if (readOfferTitle(composeOfferTitle(product, read.offer)).offer.price !== price) return null
+	const date = dateMatch?.[1]
+	return {
+		product,
+		offer: read.offer,
+		tail: [...tagsWithoutLabel(tags, labels), ...date ? [date] : []],
+		tags,
+		date,
+	}
+}
+
+const writtenByApp = (text: string): boolean => text.includes('@') || text.includes('×')
+
+const endTag = /\s+(#\S+)\s*$/
+const endDate = /\s+(\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2}))\s*$/
+const trailingDate = /\s*·\s*(\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2}))\s*$/
+const tailPart = /\s*·\s*(#\S+|\d{1,2}\.\d{1,2}\.(?:\d{4}|\d{2}))\s*$/
+
+// The format from MS To Do without any " · " ("1.49€/200g #Kaufland
+// 09.02.26"): only a price with a tag or a date behind it and no product text.
+function readWithoutSeparator(plain: string, labels: string[]): LegacyOffer | null {
+	let body = plain.trim()
+	let date: string | undefined
+	const tags: string[] = []
+	const dated = endDate.exec(body)
+	if (dated) {
+		date = dated[1]
+		body = body.slice(0, dated.index)
+	}
+	for (let match = endTag.exec(body); match; match = endTag.exec(body)) {
+		tags.unshift(match[1]!)
+		body = body.slice(0, match.index)
+	}
+	if (tags.length === 0 && date === undefined) return null
+	const read = readLegacy(body)
+	const price = read.offer.price
+	if (price === undefined || read.product !== '') return null
+	if (readOfferTitle(composeOfferTitle('', read.offer)).offer.price !== price) return null
+	return {
+		product: '',
+		offer: read.offer,
+		tail: [...tagsWithoutLabel(tags, labels), ...date ? [date] : []],
+		tags,
+		date,
+	}
+}
+
+// Without whole "@ ·" pieces at its ends; only "@", "×", "·" and blanks are
+// no product.
+function withoutAtJunk(product: string): string {
+	const trimmed = product.trim()
+	if (/^[@×·\s]*$/.test(trimmed)) return ''
+	return trimmed
+		.replace(/^(?:[@×]\s*·\s*)+/, '')
+		.replace(/(?:\s*·\s*[@×])+$/, '')
+		.trim()
+}
+
+// A canonical offer (with or without a product) followed by "#shop" tags and a
+// date, or null.
+function canonicalWithTail(plain: string): {product: string, offer: Offer, tags: string[], date?: string} | null {
+	const tags: string[] = []
+	let date: string | undefined
+	let body = plain
+	for (let match = tailPart.exec(body); match; match = tailPart.exec(body)) {
+		const part = match[1]!
+		if (part.startsWith('#')) tags.unshift(part)
+		else if (date === undefined) date = part
+		else break
+		body = body.slice(0, match.index)
+	}
+	if (tags.length === 0 && date === undefined) return null
+	const split = splitOfferTitle(body)
+	if (split && (readLegacy(split.product).offer.price === undefined || writtenByApp(split.offer))) {
+		const offer = readTail(split.offer)
+		// "Kaffee · 500g · #Aldi" stays as it is.
+		if (!offer || (offer.price === undefined && !writtenByApp(split.offer))) return null
+		return {product: split.product, offer, tags, date}
+	}
+	const bare = body.trim()
+	const offer = !bare.includes(separator) && writtenByApp(bare) ? readTail(bare) : null
+	return offer ? {product: '', offer, tags, date} : null
 }
