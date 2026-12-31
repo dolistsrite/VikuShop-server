@@ -558,6 +558,11 @@ button:disabled {
 	padding-block: 12px;
 }
 
+/* A label of two lines keeps clear of the lines between the rows. */
+.row-pick {
+	padding-block: 8px;
+}
+
 .row-stack {
 	display: flex;
 	flex: 1;

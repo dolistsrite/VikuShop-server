@@ -34,7 +34,7 @@ function pick(sort: ListSort) {
 			<button
 				v-for="sort in menuSorts(t.sortNames)"
 				:key="sort"
-				class="row"
+				class="row row-pick"
 				type="button"
 				role="radio"
 				:aria-checked="sort === current"
