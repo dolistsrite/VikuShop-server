@@ -53,6 +53,8 @@ afterEach(() => {
 type App = Awaited<ReturnType<typeof open>>['app']
 const titles = (app: App) => app.findAll('.task-title').map((t) => t.text())
 
+const showDone = () => localStorage.setItem('mobile.list.5', '{"showDone":true}')
+
 describe('list page', () => {
 	it('shows the open entries with their subtasks and the offer in two lines', async () => {
 		server(routes())
@@ -64,6 +66,33 @@ describe('list page', () => {
 		expect(app.find('.task-span').text()).toBe('01.01.26–03.01.99')
 		expect(app.find('[data-testid=toggle]').text()).toBe('1 von 2 Unteraufgaben offen')
 		expect(app.find('a[href="/tasks/new?project=5"]').text()).toBe('Neue Aufgabe')
+	})
+
+	it('shows "Erledigt (n)" only with the done ones switched on in the options', async () => {
+		server(routes())
+		const {app, router} = await open('/projects/5')
+		expect(app.find('[data-testid=done-head]').exists()).toBe(false)
+		await app.find('[data-testid=options]').trigger('click')
+		await flushPromises()
+		await app.find('input[name=showDone]').setValue(true)
+		await router.push('/projects/5')
+		await flushPromises()
+		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (1)')
+	})
+
+	it('shows a due date behind the range, and only when one is set', async () => {
+		tasks = tasks.map((t) => t.id === 2 ? {...t, due_date: '2020-03-05T12:00:00Z'} : t)
+		server(routes())
+		const {app} = await open('/projects/5')
+		const badges = app.findAll('.task-due')
+		expect(badges).toHaveLength(1)
+		expect(badges[0].text()).toBe('05.03.20')
+		expect(badges[0].classes()).toContain('overdue')
+		expect(badges[0].find('svg').exists()).toBe(true)
+		const meta = app.findAll('.task-meta').find((m) => m.find('.task-due').exists())!
+		expect(meta.element.children[0].className).toBe('task-span')
+		expect(meta.element.children[1].classList).toContain('task-due')
+		expect(badges[0].find('svg').attributes('data-icon')).toBe('flag_outlined')
 	})
 
 	it('offers no new task in a list shared for reading only', async () => {
@@ -85,6 +114,7 @@ describe('list page', () => {
 	})
 
 	it('ticks a task with a patch and loads the list again', async () => {
+		showDone()
 		const calls = server(routes())
 		const {app} = await open('/projects/5')
 		await app.findAll('[data-testid=done]')[2]!.trigger('click')
@@ -103,6 +133,7 @@ describe('list page', () => {
 	}
 
 	it('loads all done ones once, then only what changed last', async () => {
+		showDone()
 		const calls = server(routes())
 		const {app, router} = await open('/projects/5')
 		await app.findAll('[data-testid=done]')[2]!.trigger('click')
@@ -114,6 +145,7 @@ describe('list page', () => {
 
 	// Someone else opens one and ticks another: the number stays the same.
 	it('shows no task twice and misses none when others swap done ones', async () => {
+		showDone()
 		const calls = server(routes())
 		const {app, router} = await open('/projects/5')
 		await app.find('[data-testid=done-head]').trigger('click')
@@ -128,6 +160,7 @@ describe('list page', () => {
 	})
 
 	it('loads all done ones again when one is gone', async () => {
+		showDone()
 		const calls = server(routes())
 		const {app, router} = await open('/projects/5')
 		tasks = tasks.filter((t) => t.id !== 7)
@@ -137,6 +170,7 @@ describe('list page', () => {
 	})
 
 	it('loads again when the tab is shown again', async () => {
+		showDone()
 		server(routes())
 		const {app} = await open('/projects/5')
 		tasks = tasks.map((t) => t.id === 7 ? {...t, title: 'Meersalz', updated: '2099-01-01T00:00:00Z'} : t)
@@ -148,6 +182,7 @@ describe('list page', () => {
 	})
 
 	it('keeps the done ones folded away; their circle opens them again', async () => {
+		showDone()
 		const calls = server(routes())
 		const {app} = await open('/projects/5')
 		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (1)')
@@ -166,7 +201,7 @@ describe('list page', () => {
 		const {app, router} = await open('/projects/5')
 		await app.find('[data-testid=options]').trigger('click')
 		await flushPromises()
-		expect(app.find('input[name=showDone]').exists()).toBe(false)
+		expect(app.find('input[name=showDone]').exists()).toBe(true)
 		await app.find('input[name=hideNotStarted]').setValue(true)
 		await app.find('input[name=favoritesFirst]').setValue(true)
 		await app.find('select[name=sort]').setValue('createdDesc')

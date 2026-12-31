@@ -462,6 +462,14 @@ button:disabled {
 	line-height: 18px;
 }
 
+.task-due.overdue {
+	color: var(--error);
+}
+
+.task-due.today {
+	color: var(--primary);
+}
+
 .chip {
 	padding: 1px 4px;
 	border-radius: 4px;
