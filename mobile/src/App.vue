@@ -25,5 +25,12 @@ watch(() => session.signedIn, (signedIn) => {
 
 <template>
 	<!-- No transitions: pages appear at once. -->
-	<RouterView />
+	<RouterView v-slot="{Component}">
+		<!-- A page of its own per address, so that nothing of one task stays in
+		the next one's. -->
+		<component
+			:is="Component"
+			:key="route.path"
+		/>
+	</RouterView>
 </template>

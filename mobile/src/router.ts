@@ -11,6 +11,7 @@ import SearchPage from './pages/SearchPage.vue'
 import SmartListPage from './pages/SmartListPage.vue'
 import StartPage from './pages/StartPage.vue'
 import TaskFormPage from './pages/TaskFormPage.vue'
+import {useDraft} from './stores/draft'
 import {useSession} from './stores/session'
 
 // The paths mirror the classic web's, so that a redirect only puts /m in front.
@@ -37,6 +38,10 @@ export function createAppRouter(history: RouterHistory) {
 	router.beforeEach((to) => {
 		if (to.name === 'login' || to.name === 'oidc-callback' || useSession().signedIn) return true
 		return {name: 'login', query: to.fullPath === '/' ? {} : {next: to.fullPath}}
+	})
+	// A form left for good starts fresh the next time.
+	router.afterEach((to, _from, failure) => {
+		if (!failure && !['task', 'new-task', 'pick-labels', 'pick-people'].includes(to.name as string)) useDraft().reset()
 	})
 	return router
 }

@@ -551,3 +551,286 @@ button:disabled {
 	font-size: 14px;
 	text-align: end;
 }
+
+/* The task's form, measured from the app: 16 at the sides, fields of 48. */
+.form-page,
+.task-form {
+	display: flex;
+	flex-direction: column;
+}
+
+.task-form {
+	flex: 1;
+}
+
+.form-fields {
+	min-width: 0;
+	margin: 0;
+	padding: 0 16px 8px;
+	border: 0;
+}
+
+.parent-line {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	column-gap: 4px;
+	min-height: 40px;
+	margin-bottom: 16px;
+	color: var(--on-surface-variant);
+	font-size: 14px;
+	line-height: 20px;
+}
+
+.parent-line .value {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.form-fields > [data-field=title] {
+	margin-top: 8px;
+}
+
+.parent-line + [data-field=title] {
+	margin-top: 0;
+}
+
+.form-fields .notice {
+	margin: 4px 0 0;
+}
+
+.offer-row {
+	display: grid;
+	grid-template-columns: 42fr 36px 56fr 36px 81fr 36px 84fr;
+	align-items: center;
+	margin-top: 12px;
+}
+
+.offer-row .field {
+	gap: 0;
+	padding: 0 8px 0 16px;
+}
+
+.offer-row select {
+	appearance: none;
+}
+
+.select-arrow {
+	flex: none;
+	pointer-events: none;
+}
+
+.sign {
+	text-align: center;
+}
+
+.unit-price {
+	height: 30px;
+	margin: 0;
+	padding: 8px 0 0 16px;
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--on-surface-variant);
+}
+
+.field.gap {
+	margin-top: 12px;
+}
+
+.date-row,
+.half-row {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+	margin-top: 14px;
+}
+
+.half-row {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tile {
+	background: none;
+	color: var(--on-surface);
+	cursor: pointer;
+}
+
+.tile .icon {
+	flex: none;
+	margin-inline-start: 2px;
+	color: var(--on-surface-variant);
+}
+
+.tile-value {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.field .overlay {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.tile:has(.overlay:focus-visible),
+button.tile:focus-visible {
+	border-color: var(--primary);
+	box-shadow: 0 0 0 1px var(--primary);
+}
+
+.section-row {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	width: 100%;
+	min-height: 48px;
+	margin: 0;
+	padding: 0;
+	color: var(--primary);
+	font-size: 16px;
+	font-weight: 400;
+}
+
+.labels-row {
+	margin-top: 9px;
+	border-block: 1px solid var(--outline-variant);
+}
+
+.chips {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 4px;
+}
+
+.field.description {
+	height: auto;
+	min-height: 64px;
+	margin-top: 13px;
+	padding-block: 8px;
+}
+
+.description .icon {
+	flex: none;
+	color: var(--on-surface-variant);
+}
+
+.description textarea {
+	resize: vertical;
+	field-sizing: content;
+}
+
+.description p {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+[data-field=subtasks] {
+	padding: 0 16px 16px;
+}
+
+.subtask {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-height: 48px;
+	padding: 4px 0 4px 44px;
+	color: var(--on-surface);
+	text-decoration: none;
+}
+
+.subtask.done .task-title {
+	color: var(--on-surface-variant);
+	text-decoration: line-through;
+}
+
+.subtask.add {
+	flex-direction: row;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 8px;
+	color: var(--primary);
+}
+
+.form-footer {
+	position: sticky;
+	bottom: 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	margin-top: auto;
+	padding: 12px 16px;
+	padding-bottom: calc(12px + env(safe-area-inset-bottom));
+	border-top: 1px solid var(--outline-variant);
+	background: var(--surface);
+}
+
+.form-footer .notice {
+	width: 100%;
+	margin: 0 0 8px;
+}
+
+.button.save {
+	min-width: 195px;
+}
+
+.scrim {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 24px;
+	background: rgb(0 0 0 / 40%);
+}
+
+.dialog {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	max-width: 360px;
+	padding: 24px;
+	border-radius: 28px;
+	background: var(--surface-container);
+}
+
+.dialog h2 {
+	margin: 0;
+	font-size: 22px;
+	font-weight: 400;
+}
+
+.dialog-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.text-button {
+	min-height: 40px;
+	padding: 0 12px;
+	color: var(--primary);
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.pick-search {
+	margin: 8px 16px 12px;
+}
+
+label.row {
+	cursor: pointer;
+}
+
+.tick {
+	width: 20px;
+	height: 20px;
+	accent-color: var(--primary);
+}

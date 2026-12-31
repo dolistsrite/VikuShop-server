@@ -24,8 +24,9 @@ describe('router', () => {
 		['/tasks/12', 'task-form'],
 		['/search', 'search'],
 		['/options', 'options'],
-		['/pick/labels', 'pick-labels'],
-		['/pick/people', 'pick-people'],
+		// Without a form there is nothing to pick for.
+		['/pick/labels', 'start'],
+		['/pick/people', 'start'],
 		['/account', 'account'],
 		['/nothing/here', 'start'],
 	])('%s renders %s', async (path, page) => {
