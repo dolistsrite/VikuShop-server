@@ -205,6 +205,44 @@ describe('search page', () => {
 		expect(useSearch().found).toBeNull()
 	})
 
+	const anna = {id: 1, username: 'anna', name: 'Anna Beispiel'}
+	const max = {id: 2, username: 'max'}
+	const marks = (app: App) => app.findAll('[data-testid=task-row]').map((r) => r.findAll('.oval').map((o) => o.text()))
+
+	it('names who a hit is for: its own assignee, otherwise the main task\'s', async () => {
+		tasks = tasks.map((t) => t.id === 1 ? {...t, assignees: [anna]} : t.id === 2 ? {...t, assignees: [max]} : t)
+		showDone()
+		tasks = tasks.map((t) => t.id === 3 ? {...t, assignees: [anna]} : t)
+		server(routes())
+		const {app} = await open('/search')
+		await search(app, 'käse')
+		// 2 has its own, 4 takes over from 3.
+		expect(marks(app)).toEqual([['AB'], ['MA'], ['AB'], ['AB']])
+		expect(app.find('.avatar').exists()).toBe(false)
+		expect(app.find('.oval').attributes('aria-label')).toBe('Anna Beispiel')
+	})
+
+	it('takes over from a main task that is no hit itself', async () => {
+		tasks = tasks.map((t) => t.id === 3 ? {...t, assignees: [max]} : t)
+		server({
+			...routes(),
+			'GET /tasks?q=250g&filter=done = false': answer([4]),
+			'GET /tasks?filter=id in 3': answer([3]),
+		})
+		const {app} = await open('/search')
+		await search(app, '250g')
+		expect(marks(app)).toEqual([['MA'], ['MA']])
+	})
+
+	it('puts the dates first and the list name on a line of its own', async () => {
+		tasks = tasks.map((t) => t.id === 1 ? {...t, assignees: [anna], due_date: '2020-03-05T12:00:00Z', labels: [aldi]} : t)
+		server(routes())
+		const {app} = await open('/search')
+		await search(app, 'käse')
+		const meta = app.find('.task-meta')
+		expect([...meta.element.children].map((e) => e.classList[0])).toEqual(['task-span', 'meta-break', 'task-list', 'oval', 'chip'])
+	})
+
 	it('has a search button on the start page', async () => {
 		server({...routes(), 'GET /tasks?filter=done = false': page([])})
 		const {app} = await open('/')

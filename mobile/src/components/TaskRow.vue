@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 import type {Task} from '../api/types'
+import type {Mark} from '../domain/assignees'
 import {rowTitle} from '../domain/rowTitle'
 import {dueBadge, spanText} from '../domain/span'
 import AppIcon from '../icons/AppIcon.vue'
@@ -8,7 +9,8 @@ import LabelChip from './LabelChip.vue'
 import StarButton from './StarButton.vue'
 
 // `list` names the task's list, where rows of several lists stand together.
-const props = defineProps<{task: Task, depth: number, list?: {title: string, color: string}, noStar?: boolean}>()
+// `marks` name who the task is for, instead of the circles.
+const props = defineProps<{task: Task, depth: number, list?: {title: string, color: string}, marks?: Mark[], noStar?: boolean}>()
 const emit = defineEmits<{done: [], favorite: []}>()
 
 const title = computed(() => rowTitle(props.task.title, (props.task.labels ?? []).map((l) => l.title)))
@@ -51,20 +53,9 @@ const people = computed(() => (props.task.assignees ?? []).map((u) => (u.name ||
 				class="task-offer"
 			>{{ title.offer }}</span>
 			<span
-				v-if="list || span || due || task.labels?.length"
+				v-if="list || span || due || marks?.length || task.labels?.length"
 				class="task-meta"
 			>
-				<span
-					v-if="list"
-					class="task-list"
-				>
-					<AppIcon
-						name="format_list_bulleted"
-						:size="14"
-						:style="{color: list.color}"
-					/>
-					{{ list.title }}
-				</span>
 				<span
 					v-if="span"
 					class="task-span"
@@ -86,6 +77,30 @@ const people = computed(() => (props.task.assignees ?? []).map((u) => (u.name ||
 					/>
 					{{ due.text }}
 				</span>
+				<!-- As the app's search row (#502b): behind dates the list's name
+				starts a line of its own. -->
+				<span
+					v-if="list && (span || due)"
+					class="meta-break"
+				/>
+				<span
+					v-if="list"
+					class="task-list"
+				>
+					<AppIcon
+						name="format_list_bulleted"
+						:size="14"
+						:style="{color: list.color}"
+					/>
+					{{ list.title }}
+				</span>
+				<span
+					v-for="(mark, i) in marks"
+					:key="i"
+					class="oval"
+					role="img"
+					:aria-label="mark.name"
+				>{{ mark.text }}</span>
 				<LabelChip
 					v-for="label in task.labels"
 					:key="label.id"
@@ -94,7 +109,7 @@ const people = computed(() => (props.task.assignees ?? []).map((u) => (u.name ||
 			</span>
 		</RouterLink>
 		<span
-			v-for="(initial, i) in people"
+			v-for="(initial, i) in marks ? [] : people"
 			:key="i"
 			class="avatar small"
 		>{{ initial }}</span>

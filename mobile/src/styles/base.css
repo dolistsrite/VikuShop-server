@@ -1030,3 +1030,23 @@ label.row {
 	font-weight: 500;
 	text-align: center;
 }
+
+/* Who a search hit is for, as the app's oval (#481q). */
+.oval {
+	display: inline-flex;
+	justify-content: center;
+	min-width: 26px;
+	padding: 0 6px;
+	border: 1px solid var(--outline);
+	border-radius: 8px;
+	color: var(--on-surface);
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 13px;
+}
+
+.meta-break {
+	flex-basis: 100%;
+	/* Not a gap of its own between the two lines. */
+	margin-top: -2px;
+}
