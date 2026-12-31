@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // "⋮" with "Löschen" on the edit page, and the app's questions
 // (delete_task_dialog.dart). The server keeps deleted tasks in its trash.
+import {t} from '../i18n'
 import {computed, ref} from 'vue'
 import {getProject} from '../api/projects'
 import {deleteTask, getTask} from '../api/tasks'
@@ -62,7 +63,7 @@ async function remove() {
 		await deleteTask(props.task.id)
 	} catch (e) {
 		busy.value = false
-		emit('failed', errorText(e, 'Löschen hat nicht geklappt.'))
+		emit('failed', errorText(e, t.deleteFailed))
 		return
 	}
 	const gone = [props.task.id]
@@ -81,7 +82,7 @@ async function remove() {
 		<button
 			class="iconbtn"
 			type="button"
-			aria-label="Mehr"
+			:aria-label="t.more"
 			aria-haspopup="menu"
 			:aria-expanded="menu"
 			:disabled="busy"
@@ -94,7 +95,7 @@ async function remove() {
 				class="menu-away"
 				type="button"
 				tabindex="-1"
-				aria-label="Schließen"
+				:aria-label="t.close"
 				data-testid="menu-away"
 				@click="menu = false"
 			/>
@@ -114,7 +115,7 @@ async function remove() {
 						name="delete_outline"
 						:size="20"
 					/>
-					Löschen
+					{{ t.delete }}
 				</button>
 			</span>
 		</template>
@@ -131,17 +132,16 @@ async function remove() {
 			@keydown.esc="along = null"
 		>
 			<h2 id="delete-title">
-				<template v-if="along.length">„{{ title }}“ löschen?</template>
-				<template v-else>{{ subtask ? 'Unteraufgabe löschen?' : 'Aufgabe löschen?' }}</template>
+				{{ along.length ? t.deleteNamed(title) : subtask ? t.deleteSubtaskTitle : t.deleteTaskTitle }}
 			</h2>
 			<template v-if="along.length">
-				<p>{{ along.length === 1 ? 'Die Unteraufgabe wird mitgelöscht.' : `Die ${along.length} Unteraufgaben werden mitgelöscht.` }}</p>
+				<p>{{ t.subtasksToo(along.length) }}</p>
 				<p class="quiet">
-					Im Papierkorb 30 Tage lang wiederherstellbar.
+					{{ t.restorable }}
 				</p>
 			</template>
 			<p v-else>
-				„{{ title }}“ wird für alle in den Papierkorb verschoben. Dort lässt {{ subtask ? 'sie sich' : 'sich die Aufgabe' }} 30 Tage lang wiederherstellen.
+				{{ subtask ? t.trashSubtask(title) : t.trashTask(title) }}
 			</p>
 			<div class="dialog-actions">
 				<button
@@ -151,7 +151,7 @@ async function remove() {
 					autofocus
 					@click="along = null"
 				>
-					Abbrechen
+					{{ t.cancel }}
 				</button>
 				<button
 					:class="along.length ? 'filled-danger' : 'text-button danger'"
@@ -159,7 +159,7 @@ async function remove() {
 					data-testid="delete-confirm"
 					@click="remove"
 				>
-					Löschen
+					{{ t.delete }}
 				</button>
 			</div>
 		</div>

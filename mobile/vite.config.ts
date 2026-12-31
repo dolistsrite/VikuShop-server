@@ -16,5 +16,6 @@ export default defineConfig({
 		// The style test reads the sheet's text.
 		css: {include: [/base\.css/]},
 		maxWorkers: 2,
+		setupFiles: ['./src/testLanguage.ts'],
 	},
 })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {computed} from 'vue'
 import {useRoute} from 'vue-router'
 import ArticleList from '../components/ArticleList.vue'
@@ -26,7 +27,7 @@ const articles = computed(() => {
 	const options = {me: users.user.id, startReached: pref.startReached, now: new Date()}
 	return smartArticles(store.openTasks, list, options)
 })
-const sub = computed(() => !articles.value ? '' : articles.value.length ? `${articles.value.length} offen` : 'Nichts offen')
+const sub = computed(() => !articles.value ? '' : articles.value.length ? t.openCount(articles.value.length) : t.nothingOpen)
 </script>
 
 <template>
@@ -38,7 +39,7 @@ const sub = computed(() => !articles.value ? '' : articles.value.length ? `${art
 			<RouterLink
 				class="iconbtn"
 				:to="{name: 'options', query: {smart: list}}"
-				aria-label="Anzeigen & Filtern"
+				:aria-label="t.showFilter"
 				data-testid="options"
 			>
 				<AppIcon name="tune" />
@@ -46,7 +47,7 @@ const sub = computed(() => !articles.value ? '' : articles.value.length ? `${art
 		</TopBar>
 		<ListHead
 			:icon="list === 'assigned' ? 'person_outline' : 'star_outline'"
-			:title="list === 'assigned' ? 'Mir zugewiesen' : 'Favorisierte Aufgaben'"
+			:title="list === 'assigned' ? t.assigned : t.favoriteTasks"
 			:sub="sub"
 		/>
 		<Notice v-if="error || failed">

@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import AppIcon from '../icons/AppIcon.vue'
 
 const priority = defineModel<number>({required: true})
-const labels = ['Keine', 'Niedrig', 'Mittel', 'Hoch', 'Dringend', 'Sofort']
+const labels = t.priorities
 </script>
 
 <template>
@@ -10,7 +11,7 @@ const labels = ['Keine', 'Niedrig', 'Mittel', 'Hoch', 'Dringend', 'Sofort']
 		class="field tile"
 		data-field="priority"
 	>
-		<span class="field-label">Priorität</span>
+		<span class="field-label">{{ t.priority }}</span>
 		<AppIcon
 			name="unfold_more"
 			:size="16"

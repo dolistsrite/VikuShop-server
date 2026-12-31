@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {computed, ref} from 'vue'
 import {useRouter} from 'vue-router'
 import {createLabel, listLabels} from '../api/labels'
@@ -38,7 +39,7 @@ async function create() {
 		toggle(label)
 		search.value = ''
 	} catch (e) {
-		failed.value = errorText(e, 'Das Label konnte nicht angelegt werden.')
+		failed.value = errorText(e, t.labelNotCreated)
 	}
 }
 </script>
@@ -48,9 +49,9 @@ async function create() {
 		class="page"
 		data-page="pick-labels"
 	>
-		<TopBar title="Labels wählen" />
+		<TopBar :title="t.chooseLabels" />
 		<label class="field pick-search">
-			<span class="field-label">Label suchen oder erstellen</span>
+			<span class="field-label">{{ t.searchLabels }}</span>
 			<input
 				v-model="search"
 				name="search"
@@ -69,7 +70,7 @@ async function create() {
 			@click="create"
 		>
 			<AppIcon name="add" />
-			<span class="row-title">Label „{{ search.trim() }}“ erstellen</span>
+			<span class="row-title">{{ t.createLabel(search.trim()) }}</span>
 		</button>
 		<label
 			v-for="label in shown"

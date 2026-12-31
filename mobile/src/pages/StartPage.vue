@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {computed} from 'vue'
 import type {Project} from '../api/types'
 import Notice from '../components/Notice.vue'
@@ -59,7 +60,7 @@ const color = (project: Project) => project.hex_color ? `#${project.hex_color.re
 				v-if="SEARCH"
 				class="iconbtn"
 				to="/search"
-				aria-label="Suchen"
+				:aria-label="t.search"
 			>
 				<AppIcon name="search" />
 			</RouterLink>
@@ -78,13 +79,13 @@ const color = (project: Project) => project.hex_color ? `#${project.hex_color.re
 						name="person_outline"
 						class="accent"
 					/>
-					<span class="row-title">Mir zugewiesen</span>
+					<span class="row-title">{{ t.assigned }}</span>
 					<span class="row-count">{{ smartCount('assigned') }}</span>
 				</RouterLink>
 			</div>
 			<template v-if="hasFavorites || favoriteProjects.length">
 				<h2 class="group-head">
-					Favoriten
+					{{ t.favorites }}
 				</h2>
 				<div class="card">
 					<RouterLink
@@ -94,7 +95,7 @@ const color = (project: Project) => project.hex_color ? `#${project.hex_color.re
 						data-testid="list-row"
 					>
 						<AppIcon name="star_outline" />
-						<span class="row-title">Favorisierte Aufgaben</span>
+						<span class="row-title">{{ t.favoriteTasks }}</span>
 						<span class="row-count">{{ smartCount('favorites') }}</span>
 					</RouterLink>
 					<RouterLink
@@ -114,7 +115,7 @@ const color = (project: Project) => project.hex_color ? `#${project.hex_color.re
 				</div>
 			</template>
 			<h2 class="group-head">
-				Alle Listen
+				{{ t.allLists }}
 			</h2>
 			<div class="card">
 				<RouterLink
@@ -140,7 +141,7 @@ const color = (project: Project) => project.hex_color ? `#${project.hex_color.re
 			to="/projects/new"
 		>
 			<AppIcon name="add" />
-			Neue Liste
+			{{ t.newList }}
 		</RouterLink>
 	</main>
 </template>

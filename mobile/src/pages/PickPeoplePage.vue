@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {ref, watch} from 'vue'
 import {useRouter} from 'vue-router'
 import type {User} from '../api/types'
@@ -37,9 +38,9 @@ function toggle(user: User) {
 		class="page"
 		data-page="pick-people"
 	>
-		<TopBar title="Personen zuweisen" />
+		<TopBar :title="t.assignPeople" />
 		<label class="field pick-search">
-			<span class="field-label">Personen suchen</span>
+			<span class="field-label">{{ t.searchPeople }}</span>
 			<input
 				v-model="search"
 				name="search"

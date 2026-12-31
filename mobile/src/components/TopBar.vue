@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {useBack} from '../composables/useBack'
 import AppIcon from '../icons/AppIcon.vue'
 
@@ -11,7 +12,7 @@ const back = useBack()
 		<button
 			class="iconbtn"
 			type="button"
-			aria-label="Zurück"
+			:aria-label="t.back"
 			data-testid="back"
 			@click="back"
 		>

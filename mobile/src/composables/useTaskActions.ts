@@ -1,4 +1,5 @@
 import {ref} from 'vue'
+import {t} from '../i18n'
 import {patchTask} from '../api/tasks'
 import type {Task} from '../api/types'
 import {errorText} from './errorText'
@@ -12,7 +13,7 @@ export function useTaskActions(reload: () => Promise<unknown>) {
 		try {
 			await patchTask(task.id, changed)
 		} catch (e) {
-			failed.value = errorText(e, 'Die Änderung konnte nicht gespeichert werden.')
+			failed.value = errorText(e, t.changeFailed)
 		}
 		await reload()
 	}

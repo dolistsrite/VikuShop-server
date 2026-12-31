@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {computed, ref} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import DateFields from '../components/DateFields.vue'
@@ -36,8 +37,8 @@ const draft = computed(() => store.draft?.key === key ? store.draft : null)
 const readonly = computed(() => draft.value?.project.max_permission === 0)
 const title = computed(() => {
 	const sub = from.parent !== undefined || !!draft.value?.parent
-	if (from.id === undefined) return sub ? 'Neue Unteraufgabe' : 'Neue Aufgabe'
-	return sub ? 'Unteraufgabe bearbeiten' : 'Aufgabe bearbeiten'
+	if (from.id === undefined) return sub ? t.newSubtask : t.newTask
+	return sub ? t.editSubtask : t.editTask
 })
 const assigned = computed(() => {
 	const [first, ...rest] = draft.value?.form.assignees ?? []
@@ -52,7 +53,7 @@ async function toggleSubtask(task: Task) {
 	try {
 		await store.toggleSubtask(task)
 	} catch (e) {
-		failed.value = errorText(e, 'Die Änderung konnte nicht gespeichert werden.')
+		failed.value = errorText(e, t.changeFailed)
 	}
 }
 async function save() {
@@ -63,7 +64,7 @@ async function save() {
 		await store.save()
 		back()
 	} catch (e) {
-		failed.value = errorText(e, 'Speichern hat nicht geklappt.')
+		failed.value = errorText(e, t.saveFailed)
 	} finally {
 		busy.value = false
 	}
@@ -101,14 +102,14 @@ async function save() {
 					v-if="draft.parent"
 					class="parent-line"
 				>
-					<span>Aufgabe:</span><span class="value">{{ draft.parent.title }}</span>
-					<span>Liste:</span><span class="value">{{ draft.project.title }}</span>
+					<span>{{ t.headTask }}</span><span class="value">{{ draft.parent.title }}</span>
+					<span>{{ t.headList }}</span><span class="value">{{ draft.project.title }}</span>
 				</div>
 				<label
 					class="field"
 					data-field="title"
 				>
-					<span class="field-label">{{ draft.offers ? 'Produkt' : 'Titel' }}</span>
+					<span class="field-label">{{ draft.offers ? t.product : t.title }}</span>
 					<input
 						v-model="draft.form.product"
 						name="product"
@@ -119,7 +120,7 @@ async function save() {
 					>
 				</label>
 				<Notice v-if="draft.original && !store.title">
-					Gib einen Titel ein.
+					{{ t.titleRequired }}
 				</Notice>
 				<OfferFields
 					v-if="draft.offers"
@@ -130,7 +131,7 @@ async function save() {
 					class="field gap"
 					data-field="project"
 				>
-					<span class="field-label">Liste</span>
+					<span class="field-label">{{ t.list }}</span>
 					<input
 						name="project"
 						:value="draft.project.title"
@@ -153,7 +154,7 @@ async function save() {
 						data-field="assignees"
 						@click="router.push('/pick/people')"
 					>
-						<span class="field-label">Zugewiesen</span>
+						<span class="field-label">{{ t.assignees }}</span>
 						<AppIcon
 							name="person_add_outlined"
 							:size="16"
@@ -168,7 +169,7 @@ async function save() {
 					@click="router.push('/pick/labels')"
 				>
 					<AppIcon name="label_outline" />
-					Labels
+					{{ t.labels }}
 					<span class="chips">
 						<LabelChip
 							v-for="label in draft.form.labels"
@@ -181,7 +182,7 @@ async function save() {
 					class="field description"
 					data-field="description"
 				>
-					<span class="field-label">Beschreibung</span>
+					<span class="field-label">{{ t.description }}</span>
 					<AppIcon name="notes" />
 					<p v-if="draft.formatted">
 						{{ descriptionText(draft.form.description) }}
@@ -190,7 +191,7 @@ async function save() {
 						v-else
 						v-model="draft.form.description"
 						name="description"
-						aria-label="Beschreibung"
+						:aria-label="t.description"
 						rows="2"
 					/>
 				</div>
@@ -214,7 +215,7 @@ async function save() {
 					type="submit"
 					:disabled="busy || !store.canSave"
 				>
-					{{ draft.original ? 'Speichern' : 'Hinzufügen' }}
+					{{ draft.original ? t.save : t.add }}
 				</button>
 			</footer>
 		</form>
@@ -229,9 +230,9 @@ async function save() {
 				@keydown.esc="decide(false)"
 			>
 				<h2 id="discard-title">
-					Änderungen verwerfen?
+					{{ t.discardTitle }}
 				</h2>
-				<p>Deine Änderungen an dieser {{ draft?.parent ? 'Unteraufgabe' : 'Aufgabe' }} gehen verloren.</p>
+				<p>{{ draft?.parent ? t.discardSubtask : t.discardTask }}</p>
 				<div class="dialog-actions">
 					<button
 						class="text-button"
@@ -240,7 +241,7 @@ async function save() {
 						autofocus
 						@click="decide(false)"
 					>
-						Weiter bearbeiten
+						{{ t.keepEditing }}
 					</button>
 					<button
 						class="text-button"
@@ -248,7 +249,7 @@ async function save() {
 						data-testid="discard"
 						@click="decide(true)"
 					>
-						Verwerfen
+						{{ t.discard }}
 					</button>
 				</div>
 			</div>

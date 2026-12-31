@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {computed, onMounted, ref} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import {startOidc} from '../api/auth'
@@ -27,7 +28,7 @@ onMounted(async () => {
 	try {
 		info.value = await getInfo()
 	} catch (e) {
-		error.value = errorText(e, 'Die Anmeldung konnte nicht geladen werden.')
+		error.value = errorText(e, t.signInNotLoaded)
 	}
 })
 
@@ -39,7 +40,7 @@ async function submit() {
 		if (result.status === 'totp') {
 			needsTotp.value = true
 		} else if (result.status === 'error') {
-			error.value = errorText(result.error, 'Anmeldung fehlgeschlagen.')
+			error.value = errorText(result.error, t.signInFailed)
 		} else {
 			// Only a path of this app.
 			const next = typeof route.query.next === 'string' && /^\/(?!\/)/.test(route.query.next) ? route.query.next : '/'
@@ -65,7 +66,7 @@ async function submit() {
 			@submit.prevent="submit"
 		>
 			<label class="field">
-				<span class="field-label">Anmeldename</span>
+				<span class="field-label">{{ t.username }}</span>
 				<input
 					v-model="username"
 					name="username"
@@ -76,7 +77,7 @@ async function submit() {
 				>
 			</label>
 			<label class="field">
-				<span class="field-label">Passwort</span>
+				<span class="field-label">{{ t.password }}</span>
 				<input
 					v-model="password"
 					name="password"
@@ -89,7 +90,7 @@ async function submit() {
 				v-if="needsTotp"
 				class="field"
 			>
-				<span class="field-label">Zwei-Faktor-Authentifizierungscode</span>
+				<span class="field-label">{{ t.totp }}</span>
 				<input
 					v-model="totp"
 					name="totp"
@@ -103,7 +104,7 @@ async function submit() {
 				type="submit"
 				:disabled="busy"
 			>
-				Anmelden
+				{{ t.signIn }}
 			</button>
 		</form>
 		<Notice v-if="error">
@@ -121,7 +122,7 @@ async function submit() {
 				data-testid="oidc"
 				@click="startOidc(provider)"
 			>
-				Mit {{ provider.name }} anmelden
+				{{ t.signInWith(provider.name) }}
 			</button>
 		</div>
 		<!-- The classic web's own pages. -->
@@ -132,8 +133,8 @@ async function submit() {
 			<a
 				v-if="info.auth.local.registration_enabled"
 				href="/register"
-			>Account erstellen</a>
-			<a href="/get-password-reset">Passwort vergessen?</a>
+			>{{ t.createAccount }}</a>
+			<a href="/get-password-reset">{{ t.forgotPassword }}</a>
 		</p>
 	</main>
 </template>
