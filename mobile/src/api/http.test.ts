@@ -120,12 +120,29 @@ describe('apiAllPages', () => {
 		expect(calls[2]!.url).toBe('/api/v2/tasks?filter=done+%3D+false&page=3')
 	})
 
+	it('asks for the pages after the first several at a time', async () => {
+		let running = 0
+		let most = 0
+		serve(async (call) => {
+			const page = Number(new URL(call.url, 'http://x').searchParams.get('page'))
+			most = Math.max(most, ++running)
+			await new Promise((r) => setTimeout(r, 5))
+			running--
+			return json(200, {items: [{id: page}], total_pages: 14})
+		})
+		const {apiAllPages} = await load()
+
+		expect((await apiAllPages<{id: number}>('/tasks')).map((t) => t.id)).toEqual(Array.from({length: 14}, (_, i) => i + 1))
+		expect(most).toBe(6)
+	})
+
 	it('skips ids seen before and stops at a page without a new one', async () => {
 		const calls = serve(() => json(200, {items: [{id: -1}, {id: 2}], total_pages: 9}))
 		const {apiAllPages} = await load()
 
 		expect(await apiAllPages('/projects')).toEqual([{id: -1}, {id: 2}])
-		expect(calls).toHaveLength(2)
+		// The first page and one round of six.
+		expect(calls).toHaveLength(7)
 	})
 
 	it('reads an empty list sent as null', async () => {

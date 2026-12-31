@@ -13,6 +13,7 @@ import {useBack} from '../composables/useBack'
 import {useLoad} from '../composables/useLoad'
 import {useUnsavedGuard} from '../composables/useUnsavedGuard'
 import {descriptionText} from '../domain/description'
+import type {Task} from '../api/types'
 import AppIcon from '../icons/AppIcon.vue'
 import {useDraft} from '../stores/draft'
 
@@ -43,6 +44,14 @@ const assigned = computed(() => {
 
 const busy = ref(false)
 const failed = ref('')
+async function toggleSubtask(task: Task) {
+	failed.value = ''
+	try {
+		await store.toggleSubtask(task)
+	} catch (e) {
+		failed.value = errorText(e, 'Die Änderung konnte nicht gespeichert werden.')
+	}
+}
 async function save() {
 	if (busy.value || !store.canSave) return
 	busy.value = true
@@ -179,7 +188,8 @@ async function save() {
 				v-if="draft.original && !draft.parent"
 				:parent="draft.original.id"
 				:subtasks="draft.original.related_tasks?.subtask ?? []"
-				:can-add="!readonly"
+				:can-write="!readonly"
+				@done="toggleSubtask"
 			/>
 			<footer
 				v-if="!readonly"

@@ -103,6 +103,7 @@ export const useDraft = defineStore('draft', () => {
 			const changed = changedFields(d.form, d.base, d.original, d.offers)
 			if (Object.keys(changed).length) await patchTask(d.original.id, changed)
 			await savePeople(d.original.id, d)
+			if (d.original.done) projects.outdate(d.original.project_id)
 		} else {
 			if (d.createdId === null) {
 				const fields = changedFields(d.form, formOf(null, d.offers), null, d.offers)
@@ -115,10 +116,22 @@ export const useDraft = defineStore('draft', () => {
 		d.base = structuredClone(JSON.parse(JSON.stringify(d.form)) as Form)
 	}
 
+	// The circle of a subtask in the form of its task; written at once.
+	async function toggleSubtask(subtask: Task) {
+		const parent = draft.value!.original!
+		const after = await patchTask(subtask.id, {done: !subtask.done})
+		subtask.done = after.done
+		projects.apply({
+			...subtask,
+			done_at: after.done_at,
+			related_tasks: {parenttask: [{...parent, related_tasks: null}]},
+		})
+	}
+
 	function reset() {
 		loading++
 		draft.value = null
 	}
 
-	return {draft, dirty, canSave, load, setStart, setEnd, save, reset}
+	return {draft, dirty, canSave, load, setStart, setEnd, save, toggleSubtask, reset}
 })
