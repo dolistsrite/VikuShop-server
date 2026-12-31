@@ -882,3 +882,9 @@ label.row {
 	max-width: none;
 	padding: 0 2px;
 }
+
+/* Hundreds of done entries: only those on screen are laid out. */
+.done-section .article {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 200px;
+}
