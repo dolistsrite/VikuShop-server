@@ -210,7 +210,7 @@ async function save() {
 				<h2 id="discard-title">
 					Änderungen verwerfen?
 				</h2>
-				<p>Deine Änderungen gehen verloren.</p>
+				<p>Deine Änderungen an dieser {{ draft?.parent ? 'Unteraufgabe' : 'Aufgabe' }} gehen verloren.</p>
 				<div class="dialog-actions">
 					<button
 						class="text-button"

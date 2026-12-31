@@ -608,7 +608,6 @@ button:disabled {
 
 .offer-row .field {
 	gap: 0;
-	padding: 0 8px 0 16px;
 }
 
 .offer-row select {
@@ -721,7 +720,7 @@ button.tile:focus-visible {
 }
 
 .description textarea {
-	resize: vertical;
+	resize: none;
 	field-sizing: content;
 }
 
@@ -833,4 +832,36 @@ label.row {
 	width: 20px;
 	height: 20px;
 	accent-color: var(--primary);
+}
+
+/* The year must not be cut off in a third of the row. */
+.date-row .tile {
+	gap: 6px;
+	padding: 0 4px 0 10px;
+}
+
+.date-row .tile .icon {
+	margin-inline-start: 0;
+}
+
+@media (max-width: 374px) {
+	.date-row .tile {
+		gap: 4px;
+		padding-inline-start: 6px;
+	}
+
+	.date-row .tile-value {
+		font-size: 15px;
+	}
+}
+
+/* The narrow fields of the offer row: 8 inside, names not cut. */
+.offer-row .field {
+	padding: 0 6px 0 8px;
+}
+
+.offer-row .field-label {
+	inset-inline-start: 4px;
+	max-width: none;
+	padding: 0 2px;
 }
