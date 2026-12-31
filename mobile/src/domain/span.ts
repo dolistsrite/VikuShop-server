@@ -30,3 +30,21 @@ export function spanText(task: Task, now: Date, {subtask = false} = {}): string 
 	if (end && (task.done || days(now, end) >= 0)) return `bis ${relative(end, now)}`
 	return ''
 }
+
+const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa']
+
+// The due date as the app's rows write it (MomentFormatter.rowDue with the
+// weekday, #491) and colour it (DueTone, by the day, #104).
+export function dueBadge(task: Task, now: Date): {text: string, tone: 'overdue' | 'today' | 'later' | 'done'} | null {
+	const due = readDate(task.due_date)
+	if (!due) return null
+	const d = days(now, due)
+	const near = Math.abs(d) <= 6
+	const date = `${pad(due.getDate())}.${pad(due.getMonth() + 1)}.`
+	const text = d === 0 ? 'heute'
+		: d === 1 ? 'morgen'
+			: d === -1 ? 'gestern'
+				: near ? `${WEEKDAYS[due.getDay()]} ${date}`
+					: due.getFullYear() === now.getFullYear() ? date : shortDate(due)
+	return {text, tone: task.done ? 'done' : d < 0 ? 'overdue' : d === 0 ? 'today' : 'later'}
+}

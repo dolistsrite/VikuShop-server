@@ -1,6 +1,6 @@
 import {describe, expect, it} from 'vitest'
 import {offerTitleForDisplay} from './offerDisplay'
-import {spanText} from './span'
+import {dueBadge, spanText} from './span'
 import {task} from './testTask'
 
 const now = new Date(2026, 11, 30, 12)
@@ -26,6 +26,37 @@ describe('spanText', () => {
 		expect(span(null, at(2026, 12, 1))).toBe('')
 		expect(span(null, at(2026, 12, 1), {done: true})).toBe('bis 01.12.26')
 		expect(span('0001-01-01T00:00:00Z', null)).toBe('')
+	})
+})
+
+// MomentFormatter.rowDue and DueTone of the app.
+describe('dueBadge', () => {
+	const due = (y: number, m: number, d: number, over = {}) =>
+		dueBadge(task(1, {due_date: at(y, m, d), ...over}), now)
+
+	it('is missing without a due date', () => {
+		expect(dueBadge(task(1), now)).toBeNull()
+		expect(dueBadge(task(1, {due_date: '0001-01-01T00:00:00Z'}), now)).toBeNull()
+	})
+
+	it('names the days around today', () => {
+		expect(due(2026, 12, 29)).toEqual({text: 'gestern', tone: 'overdue'})
+		expect(due(2026, 12, 30)).toEqual({text: 'heute', tone: 'today'})
+		expect(due(2026, 12, 31)).toEqual({text: 'morgen', tone: 'later'})
+	})
+
+	it('writes the weekday up to six days either way, also across the year', () => {
+		expect(due(2027, 1, 5)).toEqual({text: 'Di 05.01.', tone: 'later'})
+		expect(due(2026, 12, 24)).toEqual({text: 'Do 24.12.', tone: 'overdue'})
+	})
+
+	it('writes further dates with the year only in another one', () => {
+		expect(due(2026, 12, 23)?.text).toBe('23.12.')
+		expect(due(2027, 1, 6)?.text).toBe('06.01.27')
+	})
+
+	it('is muted for a done task', () => {
+		expect(due(2026, 12, 1, {done: true})).toEqual({text: '01.12.', tone: 'done'})
 	})
 })
 
