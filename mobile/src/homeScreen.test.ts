@@ -1,7 +1,7 @@
 // "Add to home screen": the manifest and the icons, the app's launcher icon.
 import {describe, expect, it} from 'vitest'
 import html from '../index.html?raw'
-import manifestText from '../public/manifest.webmanifest?raw'
+import manifestText from '../public/manifest.json?raw'
 
 const files = Object.keys(import.meta.glob('../public/*', {query: '?url'})).map((path) => path.replace('../public/', ''))
 
@@ -15,7 +15,7 @@ describe('home screen', () => {
 	})
 
 	it('links the manifest and the icon of the iPhone', () => {
-		expect(html).toContain('<link rel="manifest" href="/manifest.webmanifest">')
+		expect(html).toContain('<link rel="manifest" href="/manifest.json">')
 		expect(html).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">')
 		expect(files).toContain('apple-touch-icon.png')
 	})

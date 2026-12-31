@@ -1,7 +1,8 @@
 <script setup lang="ts">
+import {useLiveReload} from '../composables/useLiveReload'
 import KeptNotices from '../components/KeptNotices.vue'
 import {t} from '../i18n'
-import {computed, onUnmounted, ref} from 'vue'
+import {computed, ref} from 'vue'
 import {useRoute} from 'vue-router'
 import {getProject} from '../api/projects'
 import {projectTasks, recentTasks, viewTasks} from '../api/tasks'
@@ -64,12 +65,8 @@ async function load() {
 const {error, reload} = useLoad(load)
 const {failed, toggleDone, toggleFavorite} = useTaskActions(reload)
 
-// Others may have changed the list while the tab was away.
-const shown = () => {
-	if (document.visibilityState === 'visible') void reload()
-}
-document.addEventListener('visibilitychange', shown)
-onUnmounted(() => document.removeEventListener('visibilitychange', shown))
+// Others change the list.
+useLiveReload(reload, (projectId) => projectId === id)
 
 const tasks = computed(() => store.lists[id])
 const all = computed(() => tasks.value ? [...tasks.value.open, ...tasks.value.done ?? []] : [])
