@@ -551,14 +551,28 @@ button:disabled {
 	font-weight: 500;
 }
 
-.row-select {
-	max-width: 60%;
-	border: 0;
-	background: transparent;
+/* A choice with its value below its name, written out in full (ViewOptionsChoice
+   of the app). */
+.row-choice {
+	min-height: 72px;
+	padding-block: 12px;
+}
+
+.row-stack {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.row-stack .row-title {
+	flex: none;
+}
+
+.row-value {
 	color: var(--on-surface-variant);
-	/* Not smaller: iOS would zoom in. */
-	font-size: 16px;
-	text-align: end;
+	font-size: 14px;
+	line-height: 20px;
 }
 
 /* A focused field is not left under the footer. */
@@ -1049,4 +1063,8 @@ label.row {
 	flex-basis: 100%;
 	/* Not a gap of its own between the two lines. */
 	margin-top: -2px;
+}
+
+.nowrap {
+	white-space: nowrap;
 }

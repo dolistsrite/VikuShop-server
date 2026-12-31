@@ -1,30 +1,72 @@
-// compareTasksForList of packages/vikunja_logic task_list_sort.dart for the two
-// sorts the web has, done tasks in a part of their own.
+// compareTasksForList of packages/vikunja_logic task_list_sort.dart, done
+// tasks in a part of their own, and sortsInMenuOrder of the app.
 import type {Task} from '../api/types'
 import type {Article} from './tree'
 
-export type ListSort = 'manual' | 'createdDesc'
+// "Manually" first and the rest in the web's value order, as in the app.
+export const LIST_SORTS = [
+	'manual',
+	'titleAsc', 'titleDesc',
+	'priorityDesc', 'priorityAsc',
+	'dueDateAsc', 'dueDateDesc',
+	'startDateAsc', 'startDateDesc',
+	'endDateAsc', 'endDateDesc',
+	'percentDoneDesc', 'percentDoneAsc',
+	'createdDesc', 'createdAsc',
+	'updatedDesc', 'updatedAsc',
+] as const
 
-// Unset dates (null or the server's zero date) sort last.
-function time(value: string | null): number | null {
+export type ListSort = typeof LIST_SORTS[number]
+
+// Unset dates (null or the server's zero date) are no value.
+function time(value: string | null | undefined): number | null {
 	if (!value || value.startsWith('0001-')) return null
 	return Date.parse(value)
 }
 
-function latestFirst(a: string | null, b: string | null): number {
+// A missing value is last in both directions.
+function dates(a: string | null | undefined, b: string | null | undefined, direction: 1 | -1): number {
 	const x = time(a)
 	const y = time(b)
 	if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1
-	return y - x
+	return (x - y) * direction
 }
 
-const newestFirst = (a: Task, b: Task): number => b.id - a.id
+const byCodeUnit = (a: string, b: string): number => a < b ? -1 : a > b ? 1 : 0
+
+// Ignoring case first, then by code unit.
+const titles = (a: string, b: string): number =>
+	byCodeUnit(a.toLowerCase(), b.toLowerCase()) || byCodeUnit(a, b)
+
+type Compare = (a: Task, b: Task) => number
+
+const keys: Record<ListSort, Compare> = {
+	manual: () => 0,
+	titleAsc: (a, b) => titles(a.title, b.title),
+	titleDesc: (a, b) => titles(b.title, a.title),
+	priorityDesc: (a, b) => (b.priority ?? 0) - (a.priority ?? 0),
+	priorityAsc: (a, b) => (a.priority ?? 0) - (b.priority ?? 0),
+	dueDateAsc: (a, b) => dates(a.due_date, b.due_date, 1),
+	dueDateDesc: (a, b) => dates(a.due_date, b.due_date, -1),
+	startDateAsc: (a, b) => dates(a.start_date, b.start_date, 1),
+	startDateDesc: (a, b) => dates(a.start_date, b.start_date, -1),
+	endDateAsc: (a, b) => dates(a.end_date, b.end_date, 1),
+	endDateDesc: (a, b) => dates(a.end_date, b.end_date, -1),
+	percentDoneDesc: (a, b) => (b.percent_done ?? 0) - (a.percent_done ?? 0),
+	percentDoneAsc: (a, b) => (a.percent_done ?? 0) - (b.percent_done ?? 0),
+	createdDesc: (a, b) => dates(a.created, b.created, -1),
+	createdAsc: (a, b) => dates(a.created, b.created, 1),
+	updatedDesc: (a, b) => dates(a.updated ?? a.created, b.updated ?? b.created, -1),
+	updatedAsc: (a, b) => dates(a.updated ?? a.created, b.updated ?? b.created, 1),
+}
+
+const newestFirst: Compare = (a, b) => b.id - a.id
 
 // Open before done (latest done first); open ones without a position first,
 // newest first, then by position and id.
-function manually(a: Task, b: Task): number {
+const manually: Compare = (a, b) => {
 	if (a.done !== b.done) return a.done ? 1 : -1
-	if (a.done) return latestFirst(a.done_at, b.done_at) || newestFirst(a, b)
+	if (a.done) return dates(a.done_at, b.done_at, -1) || newestFirst(a, b)
 	const x = a.position
 	const y = b.position
 	if (x === undefined || y === undefined) {
@@ -33,11 +75,35 @@ function manually(a: Task, b: Task): number {
 	return x - y || a.id - b.id
 }
 
-// The entries in the list's order; subtasks keep the order of their entry.
+// Subtasks sorted like the entries, open before done; favorites do not move
+// up here. Sorted manually they stay as their parent lists them.
+function sortBelow(children: Article[], key: Compare): Article[] {
+	return children
+		.map((child) => ({...child, children: sortBelow(child.children, key)}))
+		.sort(({task: a}, {task: b}) => Number(a.done) - Number(b.done) || key(a, b) || manually(a, b))
+}
+
+// The entries in the list's order, with their subtasks.
 export function sortArticles(articles: Article[], sort: ListSort, favoritesFirst: boolean): Article[] {
-	return [...articles].sort(({task: a}, {task: b}) => {
+	// What an older or newer version stored may be unknown here.
+	const chosen = LIST_SORTS.includes(sort) ? sort : 'manual'
+	const key = keys[chosen]
+	const entries = chosen === 'manual'
+		? [...articles]
+		: articles.map((article) => ({...article, children: sortBelow(article.children, key)}))
+	return entries.sort(({task: a}, {task: b}) => {
 		if (favoritesFirst && a.is_favorite !== b.is_favorite) return a.is_favorite ? -1 : 1
-		const byKey = sort === 'createdDesc' ? latestFirst(a.created, b.created) : 0
-		return byKey || manually(a, b)
+		return key(a, b) || manually(a, b)
 	})
 }
+
+// compareTitles of the app's title_order.dart, for the labels of the menu:
+// by the letters, without case and accents.
+const letters = (label: string): string =>
+	label.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ß', 'ss')
+
+export const menuSorts = (names: Record<ListSort, string>): ListSort[] => [
+	'manual',
+	...LIST_SORTS.filter((sort) => sort !== 'manual')
+		.sort((a, b) => byCodeUnit(letters(names[a]), letters(names[b])) || byCodeUnit(names[a], names[b])),
+]

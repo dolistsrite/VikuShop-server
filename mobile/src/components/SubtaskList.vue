@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnbrokenPrices from './UnbrokenPrices.vue'
 import {t} from '../i18n'
 import type {Task} from '../api/types'
 import {offerTitleForDisplay} from '../domain/offerDisplay'
@@ -50,7 +51,7 @@ const lines = (task: Task) => splitOfferTitle(task.title) ?? {product: task.titl
 				<span
 					v-if="lines(task).offer"
 					class="task-offer"
-				>{{ offerTitleForDisplay(lines(task).offer) }}</span>
+				><UnbrokenPrices :text="offerTitleForDisplay(lines(task).offer)" /></span>
 			</RouterLink>
 		</div>
 		<RouterLink
