@@ -103,7 +103,7 @@ describe('delete', () => {
 		expect(writes(calls)).toEqual([])
 	})
 
-	it('asks about a subtask in its own words, deletes it and goes to its list', async () => {
+	it('asks about a subtask in its own words, deletes it and goes to its main task', async () => {
 		const calls = server(routes())
 		const {app, router} = await open('/tasks/2')
 		await ask(app)
@@ -112,7 +112,7 @@ describe('delete', () => {
 		expect(lines(app)[0]).toContain('Dort lässt sie sich 30 Tage lang wiederherstellen.')
 		await confirm(app)
 		expect(writes(calls)).toEqual([['DELETE /tasks/2', undefined]])
-		expect(router.currentRoute.value.fullPath).toBe('/projects/5')
+		expect(router.currentRoute.value.fullPath).toBe('/tasks/1')
 	})
 
 	it('takes the subtasks along, open and done, the main task first', async () => {
@@ -196,48 +196,138 @@ describe('delete', () => {
 		expect(useSearch().found!.hits.map((t) => t.id)).toEqual([9])
 	})
 
-	it('goes past the main task\'s page back to the list', async () => {
-		server(routes())
-		const {app, router} = await open('/account')
-		await router.push('/tasks/1')
-		await router.push('/tasks/2')
-		await flushPromises()
-		window.history.replaceState({back: '/tasks/1'}, '')
-		// The browser's state as it is after the first step back.
-		router.afterEach((to) => window.history.replaceState({back: to.path === '/tasks/1' ? '/account' : null}, ''))
+	// The browser's state follows the pages gone through, as with its own history.
+	function history(router: Awaited<ReturnType<typeof open>>['router'], first: string) {
+		const visited = [first]
+		window.history.replaceState({back: null}, '')
+		router.afterEach((to) => {
+			if (to.fullPath === visited.at(-2)) visited.pop()
+			else visited.push(to.fullPath)
+			window.history.replaceState({back: visited.at(-2) ?? null}, '')
+		})
+	}
+	async function walk(first: string, ...then: string[]) {
+		const opened = await open(first)
+		history(opened.router, first)
+		for (const path of then) {
+			await opened.router.push(path)
+			await flushPromises()
+		}
+		return opened
+	}
+	const path = (router: Awaited<ReturnType<typeof open>>['router']) => router.currentRoute.value.fullPath
+	const field = (app: App) => (app.find('[name=product]').element as HTMLInputElement).value
+	const subtasks = (app: App) => app.findAll('[data-field=subtasks] .subtask-row').map((r) => r.attributes('data-task'))
+	const dropped = () => {
+		const real = routes()
+		return {
+			...real,
+			// The main task no longer has a deleted one.
+			'DELETE /tasks/2': () => {
+				tasks = linked(tasks.map((t) => ({...t, related_tasks: null})), [[1, 3]])
+				return gone()
+			},
+		}
+	}
+	async function remove(app: App) {
 		await ask(app)
 		await confirm(app)
 		await flushPromises()
-		expect(router.currentRoute.value.fullPath).toBe('/account')
+	}
+
+	it('goes back to the main task\'s page a subtask was opened from, loaded anew', async () => {
+		server(dropped())
+		const {app, router} = await walk('/projects/5', '/tasks/1', '/tasks/2')
+		tasks = tasks.map((t) => t.id === 1 ? {...t, title: 'Berliner, anderswo'} : t)
+		await remove(app)
+		expect(path(router)).toBe('/tasks/1')
+		expect(field(app)).toBe('Berliner, anderswo')
+		expect(subtasks(app)).toEqual(['3'])
+		expect(app.find('[data-testid=delete-dialog]').exists()).toBe(false)
 	})
 
-	it('says on the page it ends on what stayed, past the main task\'s page', async () => {
+	it('keeps what was not saved on the main task\'s page', async () => {
+		const calls = server({...dropped(), 'PATCH /tasks/1': () => json(200, tasks.find((t) => t.id === 1))})
+		const {app, router} = await walk('/projects/5', '/tasks/1')
+		await app.find('[name=product]').setValue('Krapfen')
+		// No question on the way to the subtask.
+		await app.find('a.subtask[href="/tasks/2"]').trigger('click')
+		await flushPromises()
+		expect(path(router)).toBe('/tasks/2')
+		expect(app.find('[role=alertdialog]').exists()).toBe(false)
+		await remove(app)
+		expect(path(router)).toBe('/tasks/1')
+		expect(field(app)).toBe('Krapfen')
+		expect(subtasks(app)).toEqual(['3'])
+		await app.find('form').trigger('submit')
+		await flushPromises()
+		expect(writes(calls).at(-1)).toEqual(['PATCH /tasks/1', {title: 'Krapfen'}])
+	})
+
+	it('keeps it too over a subtask that is only looked at, or added', async () => {
+		server(routes())
+		const {app, router} = await walk('/projects/5', '/tasks/1')
+		await app.find('[name=product]').setValue('Krapfen')
+		for (const child of ['/tasks/2', '/tasks/new?parent=1']) {
+			await router.push(child)
+			await flushPromises()
+			await click(app, '[data-testid=back]')
+			expect(path(router)).toBe('/tasks/1')
+			expect(field(app)).toBe('Krapfen')
+		}
+		// Leaving it for good still asks.
+		await click(app, '[data-testid=back]')
+		expect(app.find('[role=alertdialog]').exists()).toBe(true)
+		expect(path(router)).toBe('/tasks/1')
+	})
+
+	it('asks about it when the subtask\'s page is left for elsewhere', async () => {
+		server(routes())
+		const {app, router} = await walk('/projects/5', '/tasks/1')
+		await app.find('[name=product]').setValue('Krapfen')
+		await router.push('/tasks/2')
+		await flushPromises()
+		const unload = new Event('beforeunload', {cancelable: true})
+		window.dispatchEvent(unload)
+		expect(unload.defaultPrevented).toBe(true)
+		void router.push('/account')
+		await flushPromises()
+		expect(app.find('[role=alertdialog]').exists()).toBe(true)
+		expect(path(router)).toBe('/tasks/2')
+	})
+
+	it('goes back to the list for a main task, past nothing', async () => {
+		server(routes())
+		const {app, router} = await walk('/projects/5', '/tasks/1')
+		await remove(app)
+		expect(path(router)).toBe('/projects/5')
+	})
+
+	it('goes to the list from a subtask opened there', async () => {
+		server(routes())
+		const {app, router} = await walk('/projects/5', '/tasks/2')
+		await remove(app)
+		expect(path(router)).toBe('/projects/5')
+	})
+
+	it('goes to the main task, or else the list, when opened by its address', async () => {
+		server(routes())
+		const sub = await walk('/tasks/2')
+		await remove(sub.app)
+		expect(path(sub.router)).toBe('/tasks/1')
+		sub.app.unmount()
+		const alone = await walk('/tasks/6')
+		await remove(alone.app)
+		expect(path(alone.router)).toBe('/projects/5')
+	})
+
+	it('says on the main task\'s page what stayed', async () => {
 		server({...routes(), 'DELETE /tasks/3': () => json(500, {})})
 		// Task 2 has a subtask of its own.
 		tasks = linked(tasks.map((t) => ({...t, related_tasks: null})), [[1, 2], [2, 3]])
-		const {app, router} = await open('/projects/5')
-		await router.push('/tasks/1')
-		await router.push('/tasks/2')
-		await flushPromises()
-		window.history.replaceState({back: '/tasks/1'}, '')
-		router.afterEach((to) => window.history.replaceState({back: to.path === '/tasks/1' ? '/projects/5' : null}, ''))
-		await ask(app)
-		await confirm(app)
-		await flushPromises()
-		expect(router.currentRoute.value.fullPath).toBe('/projects/5')
+		const {app, router} = await walk('/projects/5', '/tasks/1', '/tasks/2')
+		await remove(app)
+		expect(path(router)).toBe('/tasks/1')
 		expect(notices(app)).toContain('1 Unteraufgabe nicht gelöscht (Fehler)')
-	})
-
-	it('goes to the list when the main task\'s page was the first', async () => {
-		server(routes())
-		const {app, router} = await open('/tasks/1')
-		await router.push('/tasks/2')
-		await flushPromises()
-		window.history.replaceState({back: '/tasks/1'}, '')
-		router.afterEach(() => window.history.replaceState({back: null}, ''))
-		await ask(app)
-		await confirm(app)
-		await flushPromises()
-		expect(router.currentRoute.value.fullPath).toBe('/projects/5')
 	})
 })
