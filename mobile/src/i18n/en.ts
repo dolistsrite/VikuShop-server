@@ -66,7 +66,9 @@ export const en: Messages = {
 	sortBy: 'Sort by',
 	searchSortDefault: 'Default',
 	noResults: 'Nothing found',
-	noResultsBody: (query: string) => `Nothing on this device matches “${query}”.`,
+	noResultsBody: (query: string) => `Nothing matches “${query}”.`,
+	searchStart: 'Search all lists',
+	searchStartHint: 'e.g. *Aldi for a shop\'s offers',
 	moreTasks: (count: number) => `${count} ${count === 1 ? 'more task matches' : 'more tasks match'}. Type more to narrow it down.`,
 	sortNames: {
 		manual: 'Manually',

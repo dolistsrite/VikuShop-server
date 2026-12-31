@@ -131,7 +131,18 @@ function listOf(projectId: number) {
 			{{ search.error }}
 		</Notice>
 		<div
-			v-if="search.found && !search.found.hits.length"
+			v-if="!search.text.trim()"
+			class="empty-state"
+		>
+			<AppIcon
+				name="search"
+				:size="56"
+			/>
+			<h2>{{ t.searchStart }}</h2>
+			<p>{{ t.searchStartHint }}</p>
+		</div>
+		<div
+			v-else-if="search.found && !search.found.hits.length"
 			class="empty-state"
 		>
 			<AppIcon

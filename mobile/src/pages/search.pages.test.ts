@@ -285,11 +285,24 @@ describe('search page', () => {
 		const {app} = await open('/search')
 		await search(app, ' xyz ')
 		expect(app.find('.empty-state h2').text()).toBe('Nichts gefunden')
-		expect(app.find('.empty-state p').text()).toBe('Nichts auf diesem Gerät passt zu „xyz“.')
+		expect(app.find('.empty-state p').text()).toBe('Nichts passt zu „xyz“.')
 		expect(app.find('.group-head').exists()).toBe(false)
 		// The next search is not there yet; the words stay with their result.
 		await app.find('input[name=q]').setValue('xyzw')
 		expect(app.find('.empty-state p').text()).toContain('„xyz“')
+	})
+
+	it('says what can be searched while there is no text', async () => {
+		server(routes())
+		const {app} = await open('/search')
+		const hint = () => app.find('.empty-state')
+		expect(hint().find('[data-icon=search]').exists()).toBe(true)
+		expect(hint().find('h2').text()).toBe('In allen Listen suchen')
+		expect(hint().find('p').text()).toBe('z. B. *Aldi für Angebote eines Ladens')
+		await search(app, 'käse')
+		expect(hint().exists()).toBe(false)
+		await app.find('[aria-label="Suche leeren"]').trigger('click')
+		expect(hint().find('h2').text()).toBe('In allen Listen suchen')
 	})
 
 	it('has a back arrow', async () => {
