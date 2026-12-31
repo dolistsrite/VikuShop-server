@@ -189,7 +189,7 @@ describe('delete', () => {
 		await router.push('/tasks/6')
 		await flushPromises()
 		window.history.replaceState({back: '/account'}, '')
-		useSearch().found = {key: 'k', hits: [at(6), at(9)], parents: []}
+		useSearch().found = {key: 'k', text: '', hits: [at(6), at(9)], parents: []}
 		await ask(app)
 		await confirm(app)
 		expect(router.currentRoute.value.fullPath).toBe('/account')

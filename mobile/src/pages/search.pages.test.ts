@@ -101,7 +101,7 @@ describe('search page', () => {
 		await flushPromises()
 		expect(router.currentRoute.value.fullPath).toBe('/options?search=1')
 		await app.find('input[name=searchDone]').setValue(true)
-		expect(JSON.parse(localStorage.getItem('mobile.search')!)).toEqual({showDone: true})
+		expect(JSON.parse(localStorage.getItem('mobile.search')!)).toEqual({showDone: true, sort: 'manual'})
 	})
 
 	it('reopens a done hit by changing only done, and leaves it where it was', async () => {
@@ -247,5 +247,119 @@ describe('search page', () => {
 		server({...routes(), 'GET /tasks?filter=done = false': page([])})
 		const {app} = await open('/')
 		expect(app.find('a[href="/search"]').exists()).toBe(true)
+	})
+
+	const many = (count: number) => ({
+		'GET /projects?expand=permissions': page([project]),
+		'GET /tasks?q=milch&filter=done = false': json(200, page(Array.from({length: count}, (_, i) =>
+			at(100 + i, {title: `Milch ${String(i).padStart(3, '0')}`})))),
+	})
+
+	it('shows at most 100 hits and says how many more there are', async () => {
+		server({...many(0), 'GET /tasks?q=milch&filter=done = false': () => json(200, page(
+			Array.from({length: 103}, (_, i) => at(100 + i, {title: `Milch ${i}`}))))})
+		const {app} = await open('/search')
+		await search(app, 'milch')
+		expect(app.findAll('[data-testid=task-row]')).toHaveLength(100)
+		expect(app.find('.search-count').text()).toBe('103')
+		expect(app.find('.list-note').text()).toBe('3 weitere Aufgaben passen. Tipp mehr, um die Suche einzugrenzen.')
+		expect(titles(app)[0]).toBe('Milch 102')
+		expect(titles(app)).not.toContain('Milch 2')
+	})
+
+	it('has the note in the singular too, and none at 100', async () => {
+		let count = 101
+		server({...many(0), 'GET /tasks?q=milch&filter=done = false': () => json(200, page(
+			Array.from({length: count}, (_, i) => at(100 + i, {title: `Milch ${i}`}))))})
+		const {app} = await open('/search')
+		await search(app, 'milch')
+		expect(app.find('.list-note').text()).toBe('1 weitere Aufgabe passt. Tipp mehr, um die Suche einzugrenzen.')
+		count = 100
+		await app.find('form[role=search]').trigger('submit')
+		await flushPromises()
+		expect(app.find('.list-note').exists()).toBe(false)
+	})
+
+	it('says that nothing was found, with the text that was searched', async () => {
+		server({...routes(), 'GET /tasks?q=xyz&filter=done = false': page([])})
+		const {app} = await open('/search')
+		await search(app, ' xyz ')
+		expect(app.find('.empty-state h2').text()).toBe('Nichts gefunden')
+		expect(app.find('.empty-state p').text()).toBe('Nichts auf diesem Gerät passt zu „xyz“.')
+		expect(app.find('.group-head').exists()).toBe(false)
+		// The next search is not there yet; the words stay with their result.
+		await app.find('input[name=q]').setValue('xyzw')
+		expect(app.find('.empty-state p').text()).toContain('„xyz“')
+	})
+
+	it('has a back arrow', async () => {
+		server({...routes(), 'GET /tasks?filter=done = false': page([])})
+		const {app, router} = await open('/')
+		await router.push('/search')
+		await flushPromises()
+		const back = app.find('[data-testid=back]')
+		expect(back.attributes('aria-label')).toBe('Zurück')
+		await back.trigger('click')
+		await vi.waitFor(() => expect(router.currentRoute.value.path).toBe('/'))
+	})
+
+	const sorted = (sort: string) => localStorage.setItem('mobile.search', JSON.stringify({showDone: true, sort}))
+
+	it('sorts the hits as chosen, the open ones still first, and the subtasks the same way', async () => {
+		tasks = linked([
+			at(1, {title: 'Käse b'}),
+			at(2, {title: 'Käse a', done: true}),
+			at(3, {title: 'Käse c'}),
+			at(4, {title: 'Käse z'}),
+			at(5, {title: 'Käse y'}),
+		], [[1, 4], [1, 5]])
+		sorted('titleAsc')
+		server({...routes(), 'GET /tasks?q=käse': answer([1, 2, 3, 4, 5]), 'GET /tasks?q=kÄse': page([])})
+		const {app} = await open('/search')
+		await search(app, 'käse')
+		expect(titles(app)).toEqual(['Käse b', 'Käse y', 'Käse z', 'Käse c', 'Käse a'])
+		expect(app.find('.options-badge').exists()).toBe(true)
+	})
+
+	it('cuts after sorting', async () => {
+		localStorage.setItem('mobile.search', '{"showDone":false,"sort":"createdAsc"}')
+		server({...many(0), 'GET /tasks?q=milch&filter=done = false': () => json(200, page(
+			Array.from({length: 101}, (_, i) => at(100 + i, {
+				title: `Milch ${i}`, created: new Date(Date.UTC(2026, 0, 1, 0, i)).toISOString(),
+			}))))})
+		const {app} = await open('/search')
+		await search(app, 'milch')
+		expect(titles(app)[0]).toBe('Milch 0')
+		expect(titles(app)).not.toContain('Milch 100')
+	})
+
+	it('has the sort on its options page, "Standard" first, and keeps it for the search', async () => {
+		server(routes())
+		const {app, router} = await open('/search')
+		await app.find('[data-testid=options]').trigger('click')
+		await flushPromises()
+		const row = () => app.find('[data-testid=sort]')
+		expect(app.findAll('.group-head').map((h) => h.text())).toEqual(['Anzeigen', 'Sortieren'])
+		expect(row().find('.row-title').text()).toBe('Sortieren nach')
+		expect(row().find('.row-value').text()).toBe('Standard')
+		await row().trigger('click')
+		await flushPromises()
+		expect(router.currentRoute.value.fullPath).toBe('/pick/sort?search=1')
+		const choices = app.findAll('[role=radio]')
+		expect(choices).toHaveLength(17)
+		expect(choices[0].text()).toBe('Standard')
+		expect(choices[0].attributes('aria-checked')).toBe('true')
+		await app.find('[data-sort=titleDesc]').trigger('click')
+		await vi.waitFor(() => expect(router.currentRoute.value.fullPath).toBe('/options?search=1'))
+		await flushPromises()
+		expect(row().find('.row-value').text()).toBe('Titel (Z–A)')
+		expect(JSON.parse(localStorage.getItem('mobile.search')!)).toEqual({showDone: false, sort: 'titleDesc'})
+	})
+
+	it('takes a stored switch without a sort as "Standard"', async () => {
+		showDone()
+		server(routes())
+		const {app} = await open('/options?search=1')
+		expect(app.find('[data-testid=sort] .row-value').text()).toBe('Standard')
 	})
 })

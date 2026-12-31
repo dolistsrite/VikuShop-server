@@ -12,8 +12,8 @@ from pathlib import Path
 # The names of Flutter's Icons.
 ICONS = """add delete_outline arrow_back arrow_drop_down check chevron_right close date_range_outlined
 event_available_outlined event_busy_outlined expand_more flag_outlined format_list_bulleted
-label_outline logout more_vert notes open_in_browser person_add_outlined person_outline
-search star star_outline tune unfold_more""".split()
+label_outline logout more_horiz more_vert notes open_in_browser person_add_outlined person_outline
+search search_off star star_outline tune unfold_more""".split()
 
 sdk = Path(sys.argv[1])
 font = (sdk / "bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf").read_bytes()

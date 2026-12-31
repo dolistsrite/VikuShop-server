@@ -5,11 +5,16 @@ import {readDate} from '../api/tasks'
 import type {Query} from '../api/http'
 import type {Label, Task} from '../api/types'
 import type {parseSearchQuery} from './searchQuery'
+import type {ListSort} from './sort'
+
+// More hits than this are only counted, as in the app.
+export const MAX_HITS = 100
 
 export interface SearchOptions {
 	showDone: boolean
 	// The one list to search in, or all of them.
 	project: number | null
+	sort?: ListSort
 }
 
 // Lower case, without accents and with plain spaces: "Überall" reads "uberall".

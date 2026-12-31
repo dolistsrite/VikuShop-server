@@ -86,6 +86,16 @@ export function sortArticles(articles: Article[], sort: ListSort, favoritesFirst
 	})
 }
 
+// The search's order, of hits that already stand in its default one ("manual"
+// is "Standard" there): open before done, then by the key; ties as in a list
+// without positions, done ones latest first, then the newest.
+export function sortHits(hits: Task[], sort: ListSort): Task[] {
+	if (sort === 'manual' || !LIST_SORTS.includes(sort)) return hits
+	const key = keys[sort]
+	return [...hits].sort((a, b) => Number(a.done) - Number(b.done) || key(a, b) ||
+		(a.done ? dates(a.done_at, b.done_at, -1) : 0) || newestFirst(a, b))
+}
+
 // compareTitles of the app's title_order.dart, for the labels of the menu:
 // by the letters, without case and accents.
 const letters = (label: string): string =>
