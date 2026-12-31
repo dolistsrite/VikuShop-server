@@ -42,9 +42,10 @@ const (
 
 func testMobileFiles() fstest.MapFS {
 	return fstest.MapFS{
-		"dist/.gitkeep":    {},
-		"dist/index.html":  {Data: []byte(testMobileIndex)},
-		"dist/assets/x.js": {Data: []byte(testMobileScript)},
+		"dist/.gitkeep":      {},
+		"dist/index.html":    {Data: []byte(testMobileIndex)},
+		"dist/assets/x.js":   {Data: []byte(testMobileScript)},
+		"dist/manifest.json": {Data: []byte(`{"name":"VikuShop"}`)},
 	}
 }
 
@@ -131,6 +132,13 @@ func TestMobileWebServesFiles(t *testing.T) {
 
 		cached := mobileWebRequest(e, http.MethodGet, "/m/assets/x.js", iPhoneUA, map[string]string{"If-None-Match": etag})
 		assert.Equal(t, http.StatusNotModified, cached.Code)
+	})
+
+	// The home screen manifest has this name so that it needs no type of its own.
+	t.Run("manifest", func(t *testing.T) {
+		rec := mobileWebRequest(e, http.MethodGet, "/m/manifest.json", iPhoneUA, nil)
+		assert.Equal(t, http.StatusOK, rec.Code)
+		assert.Equal(t, "application/json", rec.Header().Get("Content-Type"))
 	})
 
 	t.Run("traversal stays in dist", func(t *testing.T) {
