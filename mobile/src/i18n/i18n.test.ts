@@ -23,11 +23,11 @@ describe('pickLanguage', () => {
 
 // Every text with what it takes, as "key(arguments)".
 const shape = (messages: object) => Object.entries(messages)
-	.map(([key, value]) => `${key}:${typeof value === 'function' ? `function(${value.length})` : Array.isArray(value) ? `list(${value.length})` : typeof value}`)
+	.map(([key, value]) => `${key}:${typeof value === 'function' ? `function(${value.length})` : Array.isArray(value) ? `list(${value.length})` : typeof value === 'object' ? `names(${Object.keys(value as object)})` : typeof value}`)
 	.sort()
 
 const texts = (messages: object) => Object.entries(messages).flatMap(([key, value]) =>
-	(typeof value === 'function' ? [value(2, 3), value(1, 1)] : [value].flat()).map((text: string) => [key, text]))
+	(typeof value === 'function' ? [value(2, 3), value(1, 1)] : Array.isArray(value) ? value : typeof value === 'object' ? Object.values(value) : [value]).map((text: string) => [key, text]))
 
 describe('messages', () => {
 	it('has every key in both languages, taking the same', () => {

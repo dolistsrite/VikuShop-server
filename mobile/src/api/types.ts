@@ -11,6 +11,8 @@ export interface Task {
 	start_date: string | null
 	end_date?: string | null
 	priority?: number
+	// 0 to 1.
+	percent_done?: number
 	created: string
 	updated?: string
 	// Only meaningful when the task was fetched through a view.

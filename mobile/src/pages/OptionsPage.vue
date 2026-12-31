@@ -3,6 +3,7 @@ import {t} from '../i18n'
 import {useRoute} from 'vue-router'
 import TopBar from '../components/TopBar.vue'
 import {DONE_SECTION_ALWAYS} from '../features'
+import AppIcon from '../icons/AppIcon.vue'
 import {listDefaults, listKey, smartKey, type SmartPref, usePref} from '../stores/prefs'
 import {SEARCH_PREF, searchDefaults} from '../stores/search'
 
@@ -85,17 +86,17 @@ const search = query.search ? usePref(SEARCH_PREF, searchDefaults()) : null
 				{{ t.sort }}
 			</h2>
 			<div class="card">
-				<label class="row">
-					<span class="row-title">{{ t.sortBy }}</span>
-					<select
-						v-model="list.sort"
-						class="row-select"
-						name="sort"
-					>
-						<option value="manual">{{ t.sortManual }}</option>
-						<option value="createdDesc">{{ t.sortCreatedDesc }}</option>
-					</select>
-				</label>
+				<RouterLink
+					class="row row-choice"
+					:to="{path: '/pick/sort', query: {list: query.list}}"
+					data-testid="sort"
+				>
+					<span class="row-stack">
+						<span class="row-title">{{ t.sortBy }}</span>
+						<span class="row-value">{{ t.sortNames[list.sort] ?? t.sortNames.manual }}</span>
+					</span>
+					<AppIcon name="chevron_right" />
+				</RouterLink>
 				<label class="row">
 					<span class="row-title">{{ t.favoritesFirst }}</span>
 					<input
