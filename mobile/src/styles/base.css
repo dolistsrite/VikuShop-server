@@ -548,8 +548,14 @@ button:disabled {
 	border: 0;
 	background: transparent;
 	color: var(--on-surface-variant);
-	font-size: 14px;
+	/* Not smaller: iOS would zoom in. */
+	font-size: 16px;
 	text-align: end;
+}
+
+/* A focused field is not left under the footer. */
+html:has(.form-footer) {
+	scroll-padding-bottom: 96px;
 }
 
 /* The task's form, measured from the app: 16 at the sides, fields of 48. */

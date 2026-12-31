@@ -53,6 +53,7 @@ function change(key: 'start' | 'due' | 'end', event: Event) {
 				:value="$props[tile.key]"
 				@click="openPicker"
 				@input="change(tile.key, $event)"
+				@change="change(tile.key, $event)"
 			>
 		</label>
 	</div>
