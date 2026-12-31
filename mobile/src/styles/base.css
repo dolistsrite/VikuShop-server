@@ -894,3 +894,69 @@ label.row {
 	content-visibility: auto;
 	contain-intrinsic-size: auto 200px;
 }
+
+/* Search, as in the mocks: the text without a frame, done hits not struck. */
+.searchbar {
+	display: flex;
+	align-items: center;
+	height: 56px;
+	padding-inline-start: 8px;
+}
+
+.searchbar input {
+	flex: 1;
+	min-width: 0;
+	height: 48px;
+	padding: 0;
+	border: 0;
+	outline: none;
+	background: transparent;
+	font-size: 16px;
+}
+
+.options-badge {
+	position: relative;
+}
+
+.options-badge::after {
+	content: '';
+	position: absolute;
+	top: 11px;
+	right: 9px;
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: var(--primary);
+}
+
+.search .group-head {
+	justify-content: space-between;
+	margin: 15px 0 2px;
+	padding-inline-end: 16px;
+}
+
+.search-count {
+	color: var(--on-surface-variant);
+	font-size: 12px;
+	font-weight: 400;
+}
+
+.task-list {
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
+	color: var(--on-surface-variant);
+	font-size: 12px;
+	line-height: 18px;
+}
+
+.search .done .task-title {
+	color: inherit;
+	text-decoration: none;
+}
+
+/* A search can find thousands of done ones. */
+.search .article {
+	content-visibility: auto;
+	contain-intrinsic-size: auto 60px;
+}

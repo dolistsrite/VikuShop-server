@@ -1,7 +1,7 @@
 // What the first release leaves out or decides in one place.
 
-// Search (W8) and "New list" (W9) are not built: no buttons lead to them.
-export const SEARCH = false
+// "New list" (W9) is not built: no button leads to it.
+export const SEARCH = true
 export const NEW_LIST = false
 // Open question to the user: "Erledigt (n)" always, or only with "Erledigte
 // Aufgaben" switched on in a list's options.

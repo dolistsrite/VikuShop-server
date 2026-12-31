@@ -8,7 +8,8 @@ import AppIcon from '../icons/AppIcon.vue'
 import LabelChip from './LabelChip.vue'
 import StarButton from './StarButton.vue'
 
-const props = defineProps<{task: Task, depth: number}>()
+// `list` names the task's list, where rows of several lists stand together.
+const props = defineProps<{task: Task, depth: number, list?: {title: string, color: string}, noStar?: boolean}>()
 const emit = defineEmits<{done: [], favorite: []}>()
 
 const split = computed(() => splitOfferTitle(props.task.title))
@@ -52,9 +53,20 @@ const people = computed(() => (props.task.assignees ?? []).map((u) => (u.name ||
 				class="task-offer"
 			>{{ offer }}</span>
 			<span
-				v-if="span || task.labels?.length"
+				v-if="list || span || task.labels?.length"
 				class="task-meta"
 			>
+				<span
+					v-if="list"
+					class="task-list"
+				>
+					<AppIcon
+						name="format_list_bulleted"
+						:size="14"
+						:style="{color: list.color}"
+					/>
+					{{ list.title }}
+				</span>
 				<span
 					v-if="span"
 					class="task-span"
@@ -78,6 +90,7 @@ const people = computed(() => (props.task.assignees ?? []).map((u) => (u.name ||
 			class="avatar small"
 		>{{ initial }}</span>
 		<StarButton
+			v-if="!noStar"
 			:on="task.is_favorite"
 			@click="emit('favorite')"
 		/>

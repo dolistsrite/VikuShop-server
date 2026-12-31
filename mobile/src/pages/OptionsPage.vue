@@ -3,10 +3,12 @@ import {useRoute} from 'vue-router'
 import TopBar from '../components/TopBar.vue'
 import {DONE_SECTION_ALWAYS} from '../features'
 import {listDefaults, listKey, smartKey, type SmartPref, usePref} from '../stores/prefs'
+import {SEARCH_PREF, searchDefaults} from '../stores/search'
 
 const query = useRoute().query
 const smart = typeof query.smart === 'string' ? usePref<SmartPref>(smartKey(query.smart), {startReached: true}) : null
 const list = typeof query.list === 'string' ? usePref(listKey(Number(query.list)), listDefaults()) : null
+const search = query.search ? usePref(SEARCH_PREF, searchDefaults()) : null
 </script>
 
 <template>
@@ -26,6 +28,23 @@ const list = typeof query.list === 'string' ? usePref(listKey(Number(query.list)
 						v-model="smart.startReached"
 						class="switch"
 						name="startReached"
+						type="checkbox"
+						role="switch"
+					>
+				</label>
+			</div>
+		</template>
+		<template v-if="search">
+			<h2 class="group-head">
+				Anzeigen
+			</h2>
+			<div class="card">
+				<label class="row">
+					<span class="row-title">Erledigte Aufgaben</span>
+					<input
+						v-model="search.showDone"
+						class="switch"
+						name="searchDone"
 						type="checkbox"
 						role="switch"
 					>
