@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {shortDate} from '../domain/span'
 import AppIcon from '../icons/AppIcon.vue'
 
@@ -6,9 +7,9 @@ defineProps<{start: string, due: string, end: string}>()
 const emit = defineEmits<{start: [day: string], due: [day: string], end: [day: string]}>()
 
 const tiles = [
-	{key: 'start', name: 'start_date', label: 'Startdatum', icon: 'event_available_outlined'},
-	{key: 'due', name: 'due_date', label: 'Fälligkeit', icon: 'flag_outlined'},
-	{key: 'end', name: 'end_date', label: 'Ende', icon: 'event_busy_outlined'},
+	{key: 'start', name: 'start_date', label: t.startDate, icon: 'event_available_outlined'},
+	{key: 'due', name: 'due_date', label: t.dueDate, icon: 'flag_outlined'},
+	{key: 'end', name: 'end_date', label: t.endDate, icon: 'event_busy_outlined'},
 ] as const
 
 const show = (day: string) => day ? shortDate(new Date(`${day}T00:00`)) : '–'

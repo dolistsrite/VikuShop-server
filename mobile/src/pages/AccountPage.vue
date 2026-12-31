@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {onMounted, ref} from 'vue'
 import {useRouter} from 'vue-router'
 import Notice from '../components/Notice.vue'
@@ -18,7 +19,7 @@ onMounted(async () => {
 	try {
 		await users.load()
 	} catch (e) {
-		error.value = errorText(e, 'Der Account konnte nicht geladen werden.')
+		error.value = errorText(e, t.accountNotLoaded)
 	}
 })
 
@@ -32,7 +33,7 @@ async function logout() {
 	if (await session.logout()) {
 		await router.replace('/login')
 	} else {
-		error.value = 'Keine Verbindung zum Server: Du bist noch angemeldet.'
+		error.value = t.stillSignedIn
 	}
 }
 </script>
@@ -42,7 +43,7 @@ async function logout() {
 		class="page"
 		data-page="account"
 	>
-		<TopBar title="Account" />
+		<TopBar :title="t.account" />
 		<p class="account-name">
 			{{ users.user?.name || users.user?.username }}
 		</p>
@@ -57,7 +58,7 @@ async function logout() {
 				@click="classic"
 			>
 				<AppIcon name="open_in_browser" />
-				<span class="row-title">Desktop-Ansicht nutzen</span>
+				<span class="row-title">{{ t.desktopView }}</span>
 			</button>
 			<button
 				class="row"
@@ -66,7 +67,7 @@ async function logout() {
 				@click="logout"
 			>
 				<AppIcon name="logout" />
-				<span class="row-title">Abmelden</span>
+				<span class="row-title">{{ t.signOut }}</span>
 			</button>
 		</div>
 	</main>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import type {Task} from '../api/types'
 import {offerTitleForDisplay} from '../domain/offerDisplay'
 import {splitOfferTitle} from '../domain/offerTitle'
@@ -14,7 +15,7 @@ const lines = (task: Task) => splitOfferTitle(task.title) ?? {product: task.titl
 	<section data-field="subtasks">
 		<h2 class="section-row">
 			<AppIcon name="format_list_bulleted" />
-			Unteraufgaben
+			{{ t.subtasks }}
 		</h2>
 		<div
 			v-for="task in subtasks"
@@ -29,7 +30,7 @@ const lines = (task: Task) => splitOfferTitle(task.title) ?? {product: task.titl
 				data-testid="done"
 				role="checkbox"
 				:aria-checked="task.done"
-				aria-label="Erledigt"
+				:aria-label="t.done"
 				:disabled="!canWrite"
 				@click="emit('done', task)"
 			>
@@ -61,7 +62,7 @@ const lines = (task: Task) => splitOfferTitle(task.title) ?? {product: task.titl
 				name="add"
 				:size="20"
 			/>
-			Neue Unteraufgabe
+			{{ t.newSubtask }}
 		</RouterLink>
 	</section>
 </template>

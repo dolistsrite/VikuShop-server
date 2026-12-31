@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {computed} from 'vue'
 import {type Form, offerOf, parseDecimal} from '../domain/form'
 import {offerUnits} from '../domain/offer'
@@ -20,7 +21,7 @@ function withComma(key: 'amount' | 'price') {
 	<div data-field="offer">
 		<div class="offer-row">
 			<label class="field">
-				<span class="field-label">Anz</span>
+				<span class="field-label">{{ t.quantity }}</span>
 				<input
 					v-model="form.count"
 					name="count"
@@ -30,7 +31,7 @@ function withComma(key: 'amount' | 'price') {
 			</label>
 			<span class="sign">×</span>
 			<label class="field">
-				<span class="field-label">Inhalt</span>
+				<span class="field-label">{{ t.size }}</span>
 				<input
 					v-model="form.amount"
 					name="amount"
@@ -41,7 +42,7 @@ function withComma(key: 'amount' | 'price') {
 			</label>
 			<span />
 			<label class="field">
-				<span class="field-label">Einheit</span>
+				<span class="field-label">{{ t.unit }}</span>
 				<select
 					v-model="form.unit"
 					name="unit"
@@ -60,7 +61,7 @@ function withComma(key: 'amount' | 'price') {
 			</label>
 			<span class="sign">@</span>
 			<label class="field">
-				<span class="field-label">Preis</span>
+				<span class="field-label">{{ t.price }}</span>
 				<input
 					v-model="form.price"
 					name="price"

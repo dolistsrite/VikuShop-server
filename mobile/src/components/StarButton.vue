@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import AppIcon from '../icons/AppIcon.vue'
 
 defineProps<{on: boolean}>()
@@ -11,7 +12,7 @@ defineProps<{on: boolean}>()
 		type="button"
 		data-testid="star"
 		:aria-pressed="on"
-		aria-label="Favorit"
+		:aria-label="t.favorite"
 	>
 		<AppIcon :name="on ? 'star' : 'star_outline'" />
 	</button>

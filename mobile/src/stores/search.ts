@@ -1,5 +1,6 @@
 // The search: the text outlives the page, as in the app, and so do the hits,
 // so that they are there at once on the way back.
+import {t} from '../i18n'
 import {defineStore} from 'pinia'
 import {ref} from 'vue'
 import {listLabels} from '../api/labels'
@@ -52,7 +53,7 @@ export const useSearch = defineStore('search', () => {
 		} catch (e) {
 			if (mine !== turn) return
 			found.value = null
-			error.value = errorText(e, 'Die Suche hat nicht geklappt.')
+			error.value = errorText(e, t.searchFailed)
 		}
 	}
 
@@ -64,7 +65,7 @@ export const useSearch = defineStore('search', () => {
 			task.done = saved.done
 			task.is_favorite = saved.is_favorite
 		} catch (e) {
-			error.value = errorText(e, 'Die Änderung konnte nicht gespeichert werden.')
+			error.value = errorText(e, t.changeFailed)
 		}
 	}
 

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {computed, onMounted, onUnmounted, ref} from 'vue'
 import {useRoute} from 'vue-router'
 import Notice from '../components/Notice.vue'
@@ -87,14 +88,14 @@ function listOf(projectId: number) {
 				type="text"
 				enterkeyhint="search"
 				autocomplete="off"
-				aria-label="Suchen"
+				:aria-label="t.search"
 				@input="typed"
 			>
 			<button
 				v-if="search.text"
 				class="iconbtn"
 				type="button"
-				aria-label="Suche leeren"
+				:aria-label="t.clearSearch"
 				@click="clear"
 			>
 				<AppIcon name="close" />
@@ -103,7 +104,7 @@ function listOf(projectId: number) {
 				class="iconbtn"
 				:class="{'options-badge': options.showDone}"
 				:to="{name: 'options', query: {search: 1}}"
-				aria-label="Anzeigen & Filtern"
+				:aria-label="t.showFilter"
 				data-testid="options"
 			>
 				<AppIcon name="tune" />
@@ -114,7 +115,7 @@ function listOf(projectId: number) {
 		</Notice>
 		<template v-if="search.found">
 			<h2 class="group-head">
-				Aufgaben
+				{{ t.tasks }}
 				<span class="search-count">{{ search.found.hits.length }}</span>
 			</h2>
 			<ul class="articles">

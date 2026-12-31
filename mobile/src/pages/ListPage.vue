@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {computed, onUnmounted, ref} from 'vue'
 import {useRoute} from 'vue-router'
 import {getProject} from '../api/projects'
@@ -82,7 +83,7 @@ const sub = computed(() => {
 	const count = pref.hideNotStarted
 		? startedArticleCount(openArticles(all.value), id, new Date())
 		: openArticleCount(tasks.value.open)
-	return count ? `${count} offen` : 'Nichts offen'
+	return count ? t.openCount(count) : t.nothingOpen
 })
 const canWrite = computed(() => !!project.value && project.value.max_permission !== 0)
 const color = computed(() => project.value?.hex_color ? `#${project.value.hex_color.replace('#', '')}` : 'var(--primary)')
@@ -99,14 +100,14 @@ const color = computed(() => project.value?.hex_color ? `#${project.value.hex_co
 				v-if="SEARCH"
 				class="iconbtn"
 				:to="{name: 'search', query: {project: id}}"
-				aria-label="Suchen"
+				:aria-label="t.search"
 			>
 				<AppIcon name="search" />
 			</RouterLink>
 			<RouterLink
 				class="iconbtn"
 				:to="{name: 'options', query: {list: id}}"
-				aria-label="Anzeigen & Filtern"
+				:aria-label="t.showFilter"
 				data-testid="options"
 			>
 				<AppIcon name="tune" />
@@ -150,7 +151,7 @@ const color = computed(() => project.value?.hex_color ? `#${project.value.hex_co
 			:to="{name: 'new-task', query: {project: id}}"
 		>
 			<AppIcon name="add" />
-			Neue Aufgabe
+			{{ t.newTask }}
 		</RouterLink>
 	</main>
 </template>

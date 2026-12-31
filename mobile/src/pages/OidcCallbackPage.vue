@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {onMounted, ref} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import {startOidc} from '../api/auth'
@@ -15,7 +16,7 @@ const route = useRoute()
 const error = ref('')
 const needsTotp = ref(false)
 const totp = ref('')
-const failed = 'Es ist ein Fehler bei der externen Authentifizierung aufgetreten.'
+const failed = t.oidcFailed
 const key = String(route.params.provider)
 
 onMounted(async () => {
@@ -56,9 +57,9 @@ async function restart() {
 			class="stack"
 			@submit.prevent="restart"
 		>
-			<p>Dein Account erfordert eine Zwei-Faktor-Authentifizierung. Bitte gib deinen TOTP-Code ein und probiere dann erneut, dich anzumelden.</p>
+			<p>{{ t.oidcTotp }}</p>
 			<label class="field">
-				<span class="field-label">Zwei-Faktor-Authentifizierungscode</span>
+				<span class="field-label">{{ t.totp }}</span>
 				<input
 					v-model="totp"
 					name="totp"
@@ -71,17 +72,17 @@ async function restart() {
 				class="button"
 				type="submit"
 			>
-				Weiter
+				{{ t.continue }}
 			</button>
 		</form>
 		<template v-else-if="error">
 			<Notice>{{ error }}</Notice>
 			<RouterLink to="/login">
-				Anmelden
+				{{ t.signIn }}
 			</RouterLink>
 		</template>
 		<p v-else>
-			Authentifizierung…
+			{{ t.authenticating }}
 		</p>
 	</main>
 </template>

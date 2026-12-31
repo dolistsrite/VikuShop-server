@@ -1,4 +1,5 @@
 import {ref} from 'vue'
+import {t} from '../i18n'
 import {errorText} from './errorText'
 
 // Loads for a page and keeps the text of what went wrong.
@@ -10,7 +11,7 @@ export function useLoad(load: () => Promise<unknown>) {
 			await load()
 			error.value = ''
 		} catch (e) {
-			error.value = errorText(e, 'Das hat nicht geklappt.')
+			error.value = errorText(e, t.loadFailed)
 		}
 	}
 

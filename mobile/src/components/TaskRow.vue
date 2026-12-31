@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {computed} from 'vue'
 import type {Task} from '../api/types'
 import type {Mark} from '../domain/assignees'
@@ -32,7 +33,7 @@ const people = computed(() => (props.task.assignees ?? []).map((u) => (u.name ||
 			data-testid="done"
 			role="checkbox"
 			:aria-checked="task.done"
-			aria-label="Erledigt"
+			:aria-label="t.done"
 			@click="emit('done')"
 		>
 			<span class="circle">

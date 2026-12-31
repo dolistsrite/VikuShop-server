@@ -1,15 +1,13 @@
 <script setup lang="ts">
+import {t} from '../i18n'
 import {computed} from 'vue'
 import AppIcon from '../icons/AppIcon.vue'
 
 const props = defineProps<{open: number, total: number, expanded: boolean}>()
 
-const text = computed(() => {
-	const noun = (n: number) => n === 1 ? 'Unteraufgabe' : 'Unteraufgaben'
-	return props.open === 0
-		? `${props.total} ${noun(props.total)} erledigt`
-		: `${props.open} von ${props.total} ${noun(props.total)} offen`
-})
+const text = computed(() => props.open === 0
+	? t.subtasksDone(props.total)
+	: t.subtasksOpen(props.open, props.total))
 </script>
 
 <template>
