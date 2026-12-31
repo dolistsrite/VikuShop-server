@@ -968,3 +968,85 @@ label.row {
 	content-visibility: auto;
 	contain-intrinsic-size: auto 60px;
 }
+
+/* The edit page's "⋮" and its question, as approved (#481p). */
+.more {
+	position: relative;
+}
+
+.menu-away {
+	position: fixed;
+	inset: 0;
+	z-index: 4;
+	width: 100%;
+	cursor: default;
+}
+
+.menu {
+	position: absolute;
+	top: 48px;
+	right: 4px;
+	z-index: 5;
+	min-width: 168px;
+	padding: 8px 0;
+	border-radius: 4px;
+	background: var(--surface-container);
+	box-shadow: 0 3px 10px rgb(0 0 0 / 30%);
+}
+
+.menu-item {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	width: 100%;
+	height: 48px;
+	padding: 0 16px;
+	color: var(--error);
+}
+
+.delete-scrim {
+	z-index: 5;
+}
+
+.delete-scrim .dialog {
+	width: 100%;
+}
+
+.dialog .quiet {
+	color: var(--on-surface-variant);
+}
+
+.text-button.danger {
+	color: var(--error);
+}
+
+.filled-danger {
+	height: 40px;
+	padding: 0 24px;
+	border-radius: 20px;
+	background: var(--error);
+	color: var(--surface);
+	font-size: 14px;
+	font-weight: 500;
+	text-align: center;
+}
+
+/* Who a search hit is for, as the app's oval (#481q). */
+.oval {
+	display: inline-flex;
+	justify-content: center;
+	min-width: 26px;
+	padding: 0 6px;
+	border: 1px solid var(--outline);
+	border-radius: 8px;
+	color: var(--on-surface);
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 13px;
+}
+
+.meta-break {
+	flex-basis: 100%;
+	/* Not a gap of its own between the two lines. */
+	margin-top: -2px;
+}

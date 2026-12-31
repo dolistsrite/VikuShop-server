@@ -1,5 +1,4 @@
-// Port of app/lib/features/offers/application/offer_title.dart, without
-// offerTitleInText, which only the app shows.
+// Port of app/lib/features/offers/application/offer_title.dart.
 import {
 	allMatches,
 	blank,
@@ -93,6 +92,14 @@ function cutAtTail(title: string): {product: string, tail: string, offer: Offer}
 		from = from > 0 ? title.lastIndexOf(separator, from - 1) : -1
 	}
 	return null
+}
+
+// A title as running text, as in a question (#323): an older offer written
+// like a new one, and the " · " of an offer a blank.
+export function offerTitleInText(title: string, labels: string[] = []): string {
+	const folded = legacyOfferTitleFolded(title, labels)
+	const split = splitOfferTitle(folded)
+	return split ? `${split.product} ${split.offer}`.trim() : folded
 }
 
 // A price with a euro sign at the very end: "1,49€", "1.49 €". Not the tail of

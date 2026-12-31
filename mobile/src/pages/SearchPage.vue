@@ -3,6 +3,8 @@ import {computed, onMounted, onUnmounted, ref} from 'vue'
 import {useRoute} from 'vue-router'
 import Notice from '../components/Notice.vue'
 import TaskRow from '../components/TaskRow.vue'
+import type {Task} from '../api/types'
+import {assigneeMarks} from '../domain/assignees'
 import {placeRows} from '../domain/search'
 import AppIcon from '../icons/AppIcon.vue'
 import {readPref} from '../stores/prefs'
@@ -52,6 +54,14 @@ onMounted(() => {
 onUnmounted(() => clearTimeout(timer))
 
 const rows = computed(() => search.found ? placeRows(search.found.hits, search.found.parents) : [])
+
+// Who a row is for: its own assignee, otherwise the main task's (#548). The
+// main task of a hit is a hit too or was fetched with them.
+const byId = computed(() => new Map([...search.found?.parents ?? [], ...search.found?.hits ?? []].map((t) => [t.id, t])))
+function marksOf(task: Task) {
+	const main = byId.value.get(task.related_tasks?.parenttask?.[0]?.id ?? 0)
+	return assigneeMarks(task.assignees?.length ? task.assignees : main?.assignees ?? [])
+}
 
 function listOf(projectId: number) {
 	const found = projects.projects?.find((p) => p.id === projectId)
@@ -117,6 +127,7 @@ function listOf(projectId: number) {
 						:task="row.task"
 						:depth="row.depth"
 						:list="row.depth ? undefined : listOf(row.task.project_id)"
+						:marks="marksOf(row.task)"
 						:no-star="row.depth > 0"
 						@done="search.change(row.task, {done: !row.task.done})"
 						@favorite="search.change(row.task, {is_favorite: !row.task.is_favorite})"

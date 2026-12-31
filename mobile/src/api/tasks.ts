@@ -58,3 +58,12 @@ export const removeAssignee = (taskId: number, userId: number) =>
 	api<void>('DELETE', `/tasks/${taskId}/assignees/${userId}`)
 export const addSubtask = (parentId: number, childId: number) =>
 	api<void>('POST', `/tasks/${parentId}/relations`, {body: {other_task_id: childId, relation_kind: 'subtask'}})
+
+// To the server's trash. A task that is gone already counts as deleted.
+export async function deleteTask(id: number): Promise<void> {
+	try {
+		await api<void>('DELETE', `/tasks/${id}`)
+	} catch (e) {
+		if (!(e instanceof ApiError && e.status === 404)) throw e
+	}
+}

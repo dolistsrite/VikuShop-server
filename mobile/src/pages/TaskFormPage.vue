@@ -2,6 +2,7 @@
 import {computed, ref} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
 import DateFields from '../components/DateFields.vue'
+import DeleteTask from '../components/DeleteTask.vue'
 import LabelChip from '../components/LabelChip.vue'
 import Notice from '../components/Notice.vue'
 import OfferFields from '../components/OfferFields.vue'
@@ -10,6 +11,7 @@ import SubtaskList from '../components/SubtaskList.vue'
 import TopBar from '../components/TopBar.vue'
 import {errorText} from '../composables/errorText'
 import {useBack} from '../composables/useBack'
+import {useLeaveDeleted} from '../composables/useLeaveDeleted'
 import {useLoad} from '../composables/useLoad'
 import {useUnsavedGuard} from '../composables/useUnsavedGuard'
 import {descriptionText} from '../domain/description'
@@ -20,6 +22,7 @@ import {useDraft} from '../stores/draft'
 const route = useRoute()
 const router = useRouter()
 const back = useBack()
+const leaveDeleted = useLeaveDeleted()
 const store = useDraft()
 // Fixed for the page's life: the route changes while it is being left.
 const key = route.fullPath
@@ -72,7 +75,15 @@ async function save() {
 		class="page form-page"
 		data-page="task-form"
 	>
-		<TopBar :title="title" />
+		<TopBar :title="title">
+			<DeleteTask
+				v-if="draft?.original && !readonly"
+				:task="draft.original"
+				:subtask="!!draft.parent"
+				@deleted="leaveDeleted(draft.original, $event)"
+				@failed="failed = $event"
+			/>
+		</TopBar>
 		<Notice v-if="error">
 			{{ error }}
 		</Notice>
