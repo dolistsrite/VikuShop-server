@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import {watch} from 'vue'
+import {useLive} from './stores/live'
+import {onUnmounted, watch} from 'vue'
 import {RouterView, useRoute, useRouter} from 'vue-router'
 import {useProjects} from './stores/projects'
 import {useSearch} from './stores/search'
@@ -14,6 +15,11 @@ const route = useRoute()
 const projects = useProjects()
 const users = useUser()
 const search = useSearch()
+// Live updates while somebody is signed in.
+const live = useLive()
+watch(() => session.signedIn, (signedIn) => signedIn ? live.start() : live.stop(), {immediate: true})
+onUnmounted(live.stop)
+
 watch(() => session.signedIn, (signedIn) => {
 	if (signedIn) return
 	// Nothing of this user stays for the next one.

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useLiveReload} from '../composables/useLiveReload'
 import KeptNotices from '../components/KeptNotices.vue'
 import {t} from '../i18n'
 import {computed} from 'vue'
@@ -16,7 +17,8 @@ import {useUser} from '../stores/user'
 
 const store = useProjects()
 const users = useUser()
-const {error} = useLoad(() => Promise.all([store.load(), users.load()]))
+const {error, reload} = useLoad(() => Promise.all([store.load(), users.load()]))
+useLiveReload(reload)
 
 const name = computed(() => users.user?.name || users.user?.username || '')
 const loaded = computed(() => !!store.projects && !!store.openTasks && !!users.user)

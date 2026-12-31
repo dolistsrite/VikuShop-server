@@ -18,8 +18,13 @@ export const useProjects = defineStore('projects', () => {
 		projects.value = await listProjects()
 	}
 
+	// Only the newest load writes: live updates load while one is under way.
+	let turn = 0
+
 	async function load() {
+		const mine = ++turn
 		const [p, t] = await Promise.all([listProjects(), listTasks({filter: 'done = false'})])
+		if (mine !== turn) return
 		projects.value = p
 		openTasks.value = t
 	}

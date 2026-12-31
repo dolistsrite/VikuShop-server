@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import {useLiveReload} from '../composables/useLiveReload'
 import KeptNotices from '../components/KeptNotices.vue'
 import {t} from '../i18n'
 import {computed} from 'vue'
@@ -22,6 +23,7 @@ const users = useUser()
 const pref = usePref<SmartPref>(smartKey(list), {startReached: true, folded: []})
 const {error, reload} = useLoad(() => Promise.all([store.load(), users.load()]))
 const {failed, toggleDone, toggleFavorite} = useTaskActions(reload)
+useLiveReload(reload)
 
 const articles = computed(() => {
 	if (!store.openTasks || !users.user) return null
