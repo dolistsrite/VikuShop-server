@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import {computed, ref} from 'vue'
+import {computed, onUnmounted, ref} from 'vue'
 import {useRoute} from 'vue-router'
 import {getProject} from '../api/projects'
-import {countTasks, projectTasks, viewTasks} from '../api/tasks'
-import type {Project} from '../api/types'
+import {projectTasks, recentTasks, viewTasks} from '../api/tasks'
+import type {Project, Task} from '../api/types'
 import ArticleList from '../components/ArticleList.vue'
 import DoneSection from '../components/DoneSection.vue'
 import ListHead from '../components/ListHead.vue'
@@ -12,7 +12,7 @@ import TopBar from '../components/TopBar.vue'
 import {toggleFold} from '../composables/toggleFold'
 import {useLoad} from '../composables/useLoad'
 import {useTaskActions} from '../composables/useTaskActions'
-import {doneArticles} from '../domain/done'
+import {doneArticles, mergeDone} from '../domain/done'
 import {sortArticles} from '../domain/sort'
 import {startedOnly} from '../domain/smart'
 import {buildArticles, openArticleCount, openArticles, startedArticleCount} from '../domain/tree'
@@ -27,7 +27,11 @@ const pref = usePref(listKey(id), listDefaults())
 const project = ref<Project | null>(store.projects?.find((p) => p.id === id) ?? null)
 const doneOpen = ref(false)
 
+// Only the newest load writes.
+let turn = 0
+
 async function load() {
+	const mine = ++turn
 	await store.loadProjects()
 	const found = store.projects!.find((p) => p.id === id) ?? await getProject(id)
 	project.value = found
@@ -35,22 +39,38 @@ async function load() {
 	const view = found.views?.find((v) => v.view_kind === 'list')
 	const query = {filter: 'done = false'}
 	const open = await (view ? viewTasks(id, view.id, query) : projectTasks(id, query))
-	store.lists[id] = {open, done: store.lists[id]?.done ?? [], doneTotal: store.lists[id]?.doneTotal ?? null}
-	// After the open ones are shown: the done ones are only loaded again if
-	// their number changed, as thousands of them take dozens of requests.
+	if (mine !== turn) return
+	const cached = store.lists[id]?.done ?? null
+	store.lists[id] = {open, done: cached}
+	// After the open ones are shown. Thousands of done ones take dozens of
+	// requests, so usually only those changed last are asked for.
 	const filter = {filter: 'done = true'}
-	const total = await countTasks(id, filter)
-	if (total !== store.lists[id]!.doneTotal) {
-		const done = await projectTasks(id, filter)
-		store.lists[id] = {open: store.lists[id]!.open, done, doneTotal: total}
+	let done: Task[] | null = null
+	if (cached) {
+		const recent = await recentTasks(id, filter)
+		const known = new Map(cached.map((t) => [t.id, t.updated]))
+		const items = recent.items ?? []
+		// All of them new: there may be more than one page of changes.
+		const overflow = recent.total_pages > 1 && items.every((t) => known.get(t.id) !== t.updated)
+		const merged = mergeDone(cached, items, open)
+		if (!overflow && merged.length === recent.total) done = merged
 	}
+	done ??= await projectTasks(id, filter)
+	if (mine === turn) store.lists[id] = {open, done}
 }
 
 const {error, reload} = useLoad(load)
-const {failed, toggleDone, toggleFavorite} = useTaskActions(reload, store.apply)
+const {failed, toggleDone, toggleFavorite} = useTaskActions(reload)
+
+// Others may have changed the list while the tab was away.
+const shown = () => {
+	if (document.visibilityState === 'visible') void reload()
+}
+document.addEventListener('visibilitychange', shown)
+onUnmounted(() => document.removeEventListener('visibilitychange', shown))
 
 const tasks = computed(() => store.lists[id])
-const all = computed(() => tasks.value ? [...tasks.value.open, ...tasks.value.done] : [])
+const all = computed(() => tasks.value ? [...tasks.value.open, ...tasks.value.done ?? []] : [])
 const articles = computed(() => {
 	let entries = buildArticles(all.value)
 	if (pref.hideNotStarted) entries = startedOnly(entries, new Date())
@@ -110,7 +130,7 @@ const color = computed(() => project.value?.hex_color ? `#${project.value.hex_co
 				@fold="toggleFold(pref, $event)"
 			/>
 			<DoneSection
-				v-if="tasks.doneTotal !== null && (DONE_SECTION_ALWAYS || pref.showDone)"
+				v-if="tasks.done && (DONE_SECTION_ALWAYS || pref.showDone)"
 				:count="done.length"
 				:open="doneOpen"
 				@toggle="doneOpen = !doneOpen"

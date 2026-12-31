@@ -12,6 +12,7 @@ export interface Task {
 	end_date?: string | null
 	priority?: number
 	created: string
+	updated?: string
 	// Only meaningful when the task was fetched through a view.
 	position?: number
 	is_favorite: boolean

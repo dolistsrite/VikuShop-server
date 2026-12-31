@@ -107,7 +107,7 @@ async function save() {
 						enterkeyhint="done"
 					>
 				</label>
-				<Notice v-if="draft.original && !draft.form.product.trim() && store.dirty">
+				<Notice v-if="draft.original && !store.title">
 					Gib einen Titel ein.
 				</Notice>
 				<OfferFields

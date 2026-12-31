@@ -27,14 +27,17 @@ function routes(max_permission = 2) {
 		'GET /projects?expand=permissions': page([{...project, max_permission}]),
 		'GET /projects/5/views/9/tasks?filter=done = false': list(false),
 		'GET /projects/5/tasks?filter=done = true': list(true),
-		'GET /projects/5/tasks?filter=done = true&per_page=1': () =>
-			json(200, {items: [], total: tasks.filter((t) => t.done).length}),
+		// The last changed first.
+		'GET /projects/5/tasks?filter=done = true&sort_by=updated&order_by=desc': () => {
+			const done = tasks.filter((t) => t.done).sort((a, b) => (b.updated ?? '').localeCompare(a.updated ?? ''))
+			return json(200, {items: done.slice(0, 50), total: done.length, total_pages: Math.ceil(done.length / 50)})
+		},
 		'PATCH /tasks/4': () => patch(4),
 		'PATCH /tasks/7': () => patch(7),
 	}
 }
 function patch(id: number) {
-	tasks = tasks.map((t) => t.id === id ? {...t, done: !t.done} : t)
+	tasks = tasks.map((t) => t.id === id ? {...t, done: !t.done, updated: new Date().toISOString()} : t)
 	return json(200, tasks.find((t) => t.id === id))
 }
 
@@ -91,26 +94,57 @@ describe('list page', () => {
 		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (2)')
 	})
 
-	it('loads all done ones once, not again after ticking or coming back', async () => {
+	const full = (calls: {url: string}[]) =>
+		calls.filter((c) => c.url.includes('done+%3D+true') && !c.url.includes('sort_by')).length
+	const again = async (router: Awaited<ReturnType<typeof open>>['router']) => {
+		await router.push('/account')
+		await router.push('/projects/5')
+		await flushPromises()
+	}
+
+	it('loads all done ones once, then only what changed last', async () => {
 		const calls = server(routes())
-		const full = () => calls.filter((c) => c.url.includes('done+%3D+true') && !c.url.includes('per_page')).length
 		const {app, router} = await open('/projects/5')
-		expect(full()).toBe(1)
 		await app.findAll('[data-testid=done]')[2]!.trigger('click')
 		await flushPromises()
-		await router.push('/account')
-		await router.push('/projects/5')
-		await flushPromises()
+		await again(router)
 		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (2)')
-		expect(full()).toBe(1)
+		expect(full(calls)).toBe(1)
+	})
 
-		// Ticked by someone else.
-		tasks = tasks.map((t) => t.id === 6 ? {...t, done: true} : t)
-		await router.push('/account')
-		await router.push('/projects/5')
+	// Someone else opens one and ticks another: the number stays the same.
+	it('shows no task twice and misses none when others swap done ones', async () => {
+		const calls = server(routes())
+		const {app, router} = await open('/projects/5')
+		await app.find('[data-testid=done-head]').trigger('click')
+		const now = '2099-01-01T00:00:00Z'
+		tasks = tasks.map((t) => t.id === 7 ? {...t, done: false, updated: now} : t.id === 4 ? {...t, done: true, updated: now} : t)
+		await again(router)
+		await app.find('[data-testid=done-head]').trigger('click')
+		expect(titles(app).filter((t) => t === 'Salz')).toHaveLength(1)
+		expect(app.find('.done-section').text()).toContain('Butter')
+		expect(app.find('.done-section').text()).not.toContain('Salz')
+		expect(full(calls)).toBe(1)
+	})
+
+	it('loads all done ones again when one is gone', async () => {
+		const calls = server(routes())
+		const {app, router} = await open('/projects/5')
+		tasks = tasks.filter((t) => t.id !== 7)
+		await again(router)
+		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (0)')
+		expect(full(calls)).toBe(2)
+	})
+
+	it('loads again when the tab is shown again', async () => {
+		server(routes())
+		const {app} = await open('/projects/5')
+		tasks = tasks.map((t) => t.id === 7 ? {...t, title: 'Meersalz', updated: '2099-01-01T00:00:00Z'} : t)
+		document.dispatchEvent(new Event('visibilitychange'))
 		await flushPromises()
-		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (3)')
-		expect(full()).toBe(2)
+		await app.find('[data-testid=done-head]').trigger('click')
+		expect(titles(app)).toContain('Meersalz')
+		app.unmount()
 	})
 
 	it('keeps the done ones folded away; their circle opens them again', async () => {
