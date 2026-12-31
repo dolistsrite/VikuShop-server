@@ -138,7 +138,7 @@ function listOf(projectId: number) {
 				name="search"
 				:size="56"
 			/>
-			<h2>{{ t.searchStart }}</h2>
+			<h2>{{ options.project === null ? t.searchStart : t.searchStartList }}</h2>
 			<p>{{ t.searchStartHint }}</p>
 		</div>
 		<div

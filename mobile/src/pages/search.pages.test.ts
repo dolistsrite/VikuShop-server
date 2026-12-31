@@ -305,6 +305,13 @@ describe('search page', () => {
 		expect(hint().find('h2').text()).toBe('In allen Listen suchen')
 	})
 
+	it('names the one list in the hint when opened from it', async () => {
+		server(routes())
+		const {app} = await open('/search?project=5')
+		expect(app.find('.empty-state h2').text()).toBe('In dieser Liste suchen')
+		expect(app.find('.empty-state p').text()).toBe('z. B. *Aldi für Angebote eines Ladens')
+	})
+
 	it('has a back arrow', async () => {
 		server({...routes(), 'GET /tasks?filter=done = false': page([])})
 		const {app, router} = await open('/')

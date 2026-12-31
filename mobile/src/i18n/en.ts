@@ -68,6 +68,7 @@ export const en: Messages = {
 	noResults: 'Nothing found',
 	noResultsBody: (query: string) => `Nothing matches “${query}”.`,
 	searchStart: 'Search all lists',
+	searchStartList: 'Search this list',
 	searchStartHint: 'e.g. *Aldi for a shop\'s offers',
 	moreTasks: (count: number) => `${count} ${count === 1 ? 'more task matches' : 'more tasks match'}. Type more to narrow it down.`,
 	sortNames: {
