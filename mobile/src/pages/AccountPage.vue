@@ -57,7 +57,7 @@ async function logout() {
 				@click="classic"
 			>
 				<AppIcon name="open_in_browser" />
-				<span class="row-title">Zur Desktop-Ansicht wechseln</span>
+				<span class="row-title">Desktop-Ansicht nutzen</span>
 			</button>
 			<button
 				class="row"
