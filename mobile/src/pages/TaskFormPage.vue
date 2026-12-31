@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import KeptNotices from '../components/KeptNotices.vue'
+import {offerTitleForDisplay} from '../domain/offerDisplay'
 import {t} from '../i18n'
 import {computed, ref} from 'vue'
 import {useRoute, useRouter} from 'vue-router'
@@ -81,10 +83,11 @@ async function save() {
 				v-if="draft?.original && !readonly"
 				:task="draft.original"
 				:subtask="!!draft.parent"
-				@deleted="leaveDeleted(draft.original, $event)"
+				@deleted="(ids, kept) => leaveDeleted(draft!.original!, ids, kept)"
 				@failed="failed = $event"
 			/>
 		</TopBar>
+		<KeptNotices />
 		<Notice v-if="error">
 			{{ error }}
 		</Notice>
@@ -102,7 +105,7 @@ async function save() {
 					v-if="draft.parent"
 					class="parent-line"
 				>
-					<span>{{ t.headTask }}</span><span class="value">{{ draft.parent.title }}</span>
+					<span>{{ t.headTask }}</span><span class="value">{{ offerTitleForDisplay(draft.parent.title) }}</span>
 					<span>{{ t.headList }}</span><span class="value">{{ draft.project.title }}</span>
 				</div>
 				<label

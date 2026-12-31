@@ -14,6 +14,18 @@ COPY frontend/ ./
 ARG RELEASE_VERSION=dev
 RUN echo "{\"VERSION\": \"${RELEASE_VERSION/-g/-}\"}" > src/version.json && pnpm run build
 
+FROM --platform=$BUILDPLATFORM node:26.15.0-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS mobilebuilder
+
+WORKDIR /build
+
+ENV PNPM_CACHE_FOLDER=.cache/pnpm/
+
+COPY mobile/pnpm-lock.yaml mobile/package.json mobile/pnpm-workspace.yaml ./
+RUN npm install -g corepack && corepack enable && \
+    pnpm install --frozen-lockfile
+COPY mobile/ ./
+RUN pnpm run build
+
 FROM --platform=$BUILDPLATFORM ghcr.io/techknowlogick/xgo:go-1.27.x@sha256:b428ce1a837a8a9ce54ea3c1dc44a30045e8b9e2c63b5758c61b36c257a63cca AS apibuilder
 
 RUN go install github.com/magefile/mage@latest && \
@@ -22,6 +34,7 @@ RUN go install github.com/magefile/mage@latest && \
 WORKDIR /go/src/code.vikunja.io/api
 COPY . ./
 COPY --from=frontendbuilder /build/dist ./frontend/dist
+COPY --from=mobilebuilder /build/dist ./mobile/dist
 
 ARG TARGETOS TARGETARCH TARGETVARIANT RELEASE_VERSION
 ENV RELEASE_VERSION=$RELEASE_VERSION

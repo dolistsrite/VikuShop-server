@@ -24,11 +24,22 @@ export const useProjects = defineStore('projects', () => {
 		openTasks.value = t
 	}
 
+	// Tasks that are gone: what is shown at once on the way back must not have
+	// them any more.
+	function forget(ids: number[]) {
+		const stays = (t: Task) => !ids.includes(t.id)
+		if (openTasks.value) openTasks.value = openTasks.value.filter(stays)
+		for (const cached of Object.values(lists)) {
+			cached.open = cached.open.filter(stays)
+			cached.done = cached.done?.filter(stays) ?? null
+		}
+	}
+
 	function clear() {
 		projects.value = null
 		openTasks.value = null
 		for (const id of Object.keys(lists)) delete lists[Number(id)]
 	}
 
-	return {projects, openTasks, lists, load, loadProjects, clear}
+	return {projects, openTasks, lists, load, loadProjects, forget, clear}
 })

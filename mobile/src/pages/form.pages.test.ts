@@ -31,6 +31,7 @@ function routes(offer = 'Äpfel · 1× 2kg @ 2,99€ (1,50€/kg)', over: Partia
 		'POST /tasks/2/assignees': {},
 		'POST /projects/5/tasks': () => json(201, task(20, {project_id: 5})),
 		'POST /tasks/1/relations': {},
+		'GET /tasks/20': () => json(200, task(20, {project_id: 5})),
 	}
 }
 
@@ -268,11 +269,81 @@ describe('saving again after a step failed', () => {
 		expect(router.currentRoute.value.path).toBe('/')
 	})
 
+	const aldiOn20 = {id: 4, title: 'Aldi', hex_color: '1565c0'}
+	it('writes what was changed since the task was created, then goes on', async () => {
+		// The relation fails once: the task exists, the form stays.
+		let tries = 0
+		const calls = server({
+			...routes(),
+			'PATCH /tasks/20': () => json(200, task(20, {project_id: 5})),
+			'POST /tasks/1/relations': () => json(tries++ ? 201 : 500, {}),
+		})
+		const {app, router} = await open('/tasks/new?parent=1')
+		await set(app, 'amount', '1')
+		await set(app, 'unit', 'kilogram')
+		await set(app, 'price', '1,79')
+		await save(app)
+		await set(app, 'product', 'Birnen')
+		await set(app, 'price', '1,99')
+		await set(app, 'priority', '3')
+		await save(app)
+		expect(writes(calls).slice(2)).toEqual([
+			['PATCH /tasks/20', {title: 'Birnen · 1× 1kg @ 1,99€ (1,99€/kg)', priority: 3}],
+			['POST /tasks/1/relations', {other_task_id: 20, relation_kind: 'subtask'}],
+		])
+		expect(router.currentRoute.value.path).toBe('/')
+	})
+
+	it('takes off again what an earlier try had put on, and patches only once', async () => {
+		let relations = 0
+		let patches = 0
+		const calls = server({
+			...routes(),
+			'GET /tasks/20': () => json(200, task(20, {project_id: 5, labels: [aldiOn20]})),
+			'PATCH /tasks/20': () => (patches++, json(200, task(20, {project_id: 5}))),
+			'POST /tasks/20/labels': {},
+			'DELETE /tasks/20/labels/4': () => new Response(null, {status: 204}),
+			'POST /tasks/1/relations': () => json(relations++ > 1 ? 201 : 500, {}),
+		})
+		const {app, router} = await open('/tasks/new?parent=1')
+		const toggleAldi = async (on: boolean) => {
+			await app.find('[data-field=labels]').trigger('click')
+			await flushPromises()
+			await app.find('input[value="4"]').setValue(on)
+			await router.push('/tasks/new?parent=1')
+			await flushPromises()
+		}
+		await toggleAldi(true)
+		await save(app)
+		await toggleAldi(false)
+		await set(app, 'priority', '2')
+		await save(app)
+		await save(app)
+		expect(writes(calls).map(([call]) => call)).toEqual([
+			'POST /projects/5/tasks', 'POST /tasks/20/labels', 'POST /tasks/1/relations',
+			'PATCH /tasks/20', 'DELETE /tasks/20/labels/4', 'POST /tasks/1/relations',
+			'DELETE /tasks/20/labels/4', 'POST /tasks/1/relations',
+		])
+		expect(patches).toBe(1)
+		expect(router.currentRoute.value.path).toBe('/')
+	})
+
 	it('still reports other refusals', async () => {
 		server({...routes(), 'POST /tasks/1/relations': already(4010)})
 		const {app} = await open('/tasks/new?parent=1')
 		await save(app)
 		expect(app.find('[role=alert]').exists()).toBe(true)
+	})
+})
+
+// As the app's parent line: the title shown like in a row, nothing else read
+// into it.
+describe('the line of the task above a subtask', () => {
+	it('keeps count and price together as the rows do', async () => {
+		server(routes())
+		tasks = linked([task(1, {title: '2× 500g Mehl', project_id: 5}), task(2, {title: 'x', project_id: 5})], [[1, 2]])
+		const {app} = await open('/tasks/2')
+		expect(app.find('.parent-line .value').element.textContent).toBe('2×\u00A0500g Mehl')
 	})
 })
 

@@ -64,6 +64,8 @@ async function ask(app: App) {
 }
 const dialog = (app: App) => app.find('[data-testid=delete-dialog]')
 const lines = (app: App) => dialog(app).findAll('p').map((p) => p.text())
+// The page behind may say that it could not load: not served here.
+const notices = (app: App) => app.findAll('.notice').map((n) => n.text()).filter((text) => text.includes('gelöscht'))
 const confirm = (app: App) => click(app, '[data-testid=delete-confirm]')
 
 describe('delete', () => {
@@ -131,6 +133,12 @@ describe('delete', () => {
 		expect(lines(app)[0]).toBe('Die Unteraufgabe wird mitgelöscht.')
 		await confirm(app)
 		expect(writes(calls).map((w) => w[0])).toEqual(['DELETE /tasks/1', 'DELETE /tasks/2'])
+		// What stayed and why, in the app's words.
+		expect(notices(app)).toEqual([
+			'1 Unteraufgabe nicht gelöscht (keine Berechtigung)',
+			'1 Unteraufgabe nicht gelöscht (an anderer Aufgabe)',
+			'1 Unteraufgabe nicht gelöscht (Fehler)',
+		])
 	})
 
 	it('goes on when a subtask cannot be deleted', async () => {
@@ -140,6 +148,11 @@ describe('delete', () => {
 		await confirm(app)
 		expect(writes(calls).map((w) => w[0])).toEqual(['DELETE /tasks/1', 'DELETE /tasks/2', 'DELETE /tasks/3'])
 		expect(router.currentRoute.value.fullPath).toBe('/projects/5')
+		expect(notices(app)).toEqual(['1 Unteraufgabe nicht gelöscht (Fehler)'])
+		await router.push('/account')
+		await router.push('/projects/5')
+		await flushPromises()
+		expect(notices(app)).toEqual([])
 	})
 
 	it('stays and says so when the task cannot be deleted', async () => {
@@ -196,6 +209,23 @@ describe('delete', () => {
 		await confirm(app)
 		await flushPromises()
 		expect(router.currentRoute.value.fullPath).toBe('/account')
+	})
+
+	it('says on the page it ends on what stayed, past the main task\'s page', async () => {
+		server({...routes(), 'DELETE /tasks/3': () => json(500, {})})
+		// Task 2 has a subtask of its own.
+		tasks = linked(tasks.map((t) => ({...t, related_tasks: null})), [[1, 2], [2, 3]])
+		const {app, router} = await open('/projects/5')
+		await router.push('/tasks/1')
+		await router.push('/tasks/2')
+		await flushPromises()
+		window.history.replaceState({back: '/tasks/1'}, '')
+		router.afterEach((to) => window.history.replaceState({back: to.path === '/tasks/1' ? '/projects/5' : null}, ''))
+		await ask(app)
+		await confirm(app)
+		await flushPromises()
+		expect(router.currentRoute.value.fullPath).toBe('/projects/5')
+		expect(notices(app)).toContain('1 Unteraufgabe nicht gelöscht (Fehler)')
 	})
 
 	it('goes to the list when the main task\'s page was the first', async () => {

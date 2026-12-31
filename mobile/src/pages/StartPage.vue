@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import KeptNotices from '../components/KeptNotices.vue'
 import {t} from '../i18n'
 import {computed} from 'vue'
 import type {Project} from '../api/types'
@@ -65,6 +66,7 @@ const color = (project: Project) => project.hex_color ? `#${project.hex_color.re
 				<AppIcon name="search" />
 			</RouterLink>
 		</header>
+		<KeptNotices />
 		<Notice v-if="error">
 			{{ error }}
 		</Notice>

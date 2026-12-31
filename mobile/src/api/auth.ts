@@ -42,7 +42,7 @@ export async function logout(): Promise<boolean> {
 		const answer = await api<{oidc_logout_url?: string}>('POST', '/logout')
 		providerLogout = answer.oidc_logout_url ?? ''
 	} catch (e) {
-		if (e instanceof ApiError && (e.status === 0 || e.status >= 500)) return false
+		if (e instanceof ApiError && (e.status === 0 || e.status === 429 || e.status >= 500)) return false
 	}
 	removeToken()
 	// As the classic web, on the same origin.

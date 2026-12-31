@@ -21,6 +21,15 @@ describe('leaveForMailLink', () => {
 		},
 	)
 
+	// Only long enough for the link: the phone is sent to /m/ again afterwards.
+	it('keeps the phone on the classic web for ten minutes', () => {
+		visit('#userPasswordReset=abc123')
+		const written = vi.spyOn(document, 'cookie', 'set')
+		leaveForMailLink()
+		expect(written.mock.calls[0]![0]).toContain('; Max-Age=600;')
+		written.mockRestore()
+	})
+
 	it.each(['', '#', '#share-auth-token=x', '#other=userPasswordReset=1', '#userPasswordResetX=1'])(
 		'leaves %j alone',
 		(hash) => {

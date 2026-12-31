@@ -16,3 +16,7 @@ docker-manifest-unstable.tmpl
 /frontend/node_modules/
 /frontend/.direnv
 /frontend/dist
+
+# Mobile web, built in its own stage
+/mobile/node_modules/
+/mobile/dist/

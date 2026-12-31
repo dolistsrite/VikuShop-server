@@ -133,6 +133,10 @@ export const de = {
 	trashTask: (title: string) => `„${title}“ wird für alle in den Papierkorb verschoben. Dort lässt sich die Aufgabe 30 Tage lang wiederherstellen.`,
 	trashSubtask: (title: string) => `„${title}“ wird für alle in den Papierkorb verschoben. Dort lässt sie sich 30 Tage lang wiederherstellen.`,
 
+	keptNoRight: (count: number) => `${count} ${count === 1 ? 'Unteraufgabe' : 'Unteraufgaben'} nicht gelöscht (keine Berechtigung)`,
+	keptShared: (count: number) => `${count} ${count === 1 ? 'Unteraufgabe' : 'Unteraufgaben'} nicht gelöscht (an anderer Aufgabe)`,
+	keptFailed: (count: number) => `${count} ${count === 1 ? 'Unteraufgabe' : 'Unteraufgaben'} nicht gelöscht (Fehler)`,
+
 	// Dates of the rows.
 	spanToday: 'heute',
 	spanTomorrow: 'morgen',

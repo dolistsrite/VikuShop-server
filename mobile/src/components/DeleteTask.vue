@@ -12,14 +12,19 @@ import {offerTitleInText} from '../domain/offerTitle'
 import AppIcon from '../icons/AppIcon.vue'
 import {useProjects} from '../stores/projects'
 
+// What becomes of a subtask.
+type Fate = 'goes' | 'noRight' | 'shared' | 'unread'
+
 const props = defineProps<{task: Task, subtask: boolean}>()
-const emit = defineEmits<{deleted: [ids: number[]], failed: [text: string]}>()
+const emit = defineEmits<{deleted: [ids: number[], kept: string[]], failed: [text: string]}>()
 const projects = useProjects()
 
 const menu = ref(false)
 const busy = ref(false)
 // The subtasks that would go along; null while nothing is asked.
 const along = ref<number[] | null>(null)
+// Why the others stay.
+let stay: Fate[] = []
 
 const title = computed(() => offerTitleForDisplay(
 	offerTitleInText(props.task.title, (props.task.labels ?? []).map((l) => l.title))))
@@ -32,13 +37,13 @@ async function mayDelete(projectId: number) {
 // As planSubtaskDeletion of the app (#258): each subtask is read again. It
 // stays if it cannot be read, hangs under another task as well, or lies in a
 // list without the right to delete.
-async function goesAlong(id: number): Promise<boolean> {
+async function fateOf(id: number): Promise<Fate> {
 	try {
 		const sub = await getTask(id)
-		if (sub.related_tasks?.parenttask?.some((p) => p.id !== props.task.id)) return false
-		return await mayDelete(sub.project_id)
+		if (sub.related_tasks?.parenttask?.some((p) => p.id !== props.task.id)) return 'shared'
+		return await mayDelete(sub.project_id) ? 'goes' : 'noRight'
 	} catch {
-		return false
+		return 'unread'
 	}
 }
 
@@ -47,10 +52,11 @@ async function ask() {
 	busy.value = true
 	emit('failed', '')
 	const ids = (props.task.related_tasks?.subtask ?? []).map((t) => t.id)
-	const goes: boolean[] = []
+	const fates: Fate[] = []
 	// A few at a time: a task can have dozens of offers.
-	for (let i = 0; i < ids.length; i += 6) goes.push(...await Promise.all(ids.slice(i, i + 6).map(goesAlong)))
-	along.value = ids.filter((_, i) => goes[i])
+	for (let i = 0; i < ids.length; i += 6) fates.push(...await Promise.all(ids.slice(i, i + 6).map(fateOf)))
+	along.value = ids.filter((_, i) => fates[i] === 'goes')
+	stay = fates.filter((fate) => fate !== 'goes')
 	busy.value = false
 }
 
@@ -67,13 +73,23 @@ async function remove() {
 		return
 	}
 	const gone = [props.task.id]
+	// Unread ones count as failed, as in the app.
+	let failed = stay.filter((fate) => fate === 'unread').length
 	for (const id of subtasks) {
 		try {
 			await deleteTask(id)
 			gone.push(id)
-		} catch {}
+		} catch {
+			failed++
+		}
 	}
-	emit('deleted', gone)
+	// Said only if subtasks were to go along, as in the app.
+	const counts: [number, (count: number) => string][] = [
+		[stay.filter((fate) => fate === 'noRight').length, t.keptNoRight],
+		[stay.filter((fate) => fate === 'shared').length, t.keptShared],
+		[failed, t.keptFailed],
+	]
+	emit('deleted', gone, subtasks.length ? counts.filter(([count]) => count).map(([count, line]) => line(count)) : [])
 }
 </script>
 

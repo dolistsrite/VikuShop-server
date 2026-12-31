@@ -7,7 +7,8 @@ const mailKeys = /^#(userPasswordReset|userEmailConfirm|accountDeletionConfirm)=
 // True if the page is being left for the classic web, which handles the link.
 export function leaveForMailLink(): boolean {
 	if (!mailKeys.test(location.hash)) return false
-	setClassic()
+	// Only for this link: afterwards the phone is sent to /m/ again.
+	setClassic(600)
 	location.replace(`/${location.hash}`)
 	return true
 }

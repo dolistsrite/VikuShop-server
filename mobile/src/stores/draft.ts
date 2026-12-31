@@ -22,12 +22,15 @@ export interface Draft {
 	formatted: boolean
 	base: Form
 	form: Form
-	// A new task that exists already, when a later step failed.
-	createdId: number | null
+	// A new task that exists already, when a later step failed, with what was
+	// written of it.
+	created: {id: number, title: string, form: Form} | null
 }
 
 // "Already there": relation, assignee, label. An earlier try got that far.
 const ALREADY = [4008, 4021, 8001]
+
+const copyOf = (form: Form) => JSON.parse(JSON.stringify(form)) as Form
 
 async function ensure(write: Promise<unknown>) {
 	try {
@@ -50,7 +53,11 @@ export const useDraft = defineStore('draft', () => {
 		draft.value = null
 		const turn = ++loading
 		autoEnd = false
-		const original = from.id ? await getTask(from.id) : null
+		const original = from.id ? await getTask(from.id).catch((e) => {
+			// Deleted elsewhere: the cached lists still have it.
+			if (e instanceof ApiError && e.status === 404) projects.forget([from.id!])
+			throw e
+		}) : null
 		const stub = original?.related_tasks?.parenttask?.[0] ?? null
 		const parent = from.parent ? await getTask(from.parent) : stub
 		const projectId = original?.project_id ?? parent?.project_id ?? from.project!
@@ -69,7 +76,7 @@ export const useDraft = defineStore('draft', () => {
 			formatted: plainDescription(original?.description ?? '') === null,
 			base,
 			form: structuredClone(base),
-			createdId: null,
+			created: null,
 		}
 	}
 
@@ -100,31 +107,49 @@ export const useDraft = defineStore('draft', () => {
 		autoEnd = false
 	}
 
-	async function savePeople(id: number, d: Draft) {
-		for (const labelId of added(d.form.labels, d.base.labels)) await ensure(addLabel(id, labelId))
-		for (const labelId of added(d.base.labels, d.form.labels)) await removeLabel(id, labelId)
-		for (const userId of added(d.form.assignees, d.base.assignees)) await ensure(addAssignee(id, userId))
-		for (const userId of added(d.base.assignees, d.form.assignees)) await removeAssignee(id, userId)
+	async function savePeople(id: number, form: Form, has: Pick<Form, 'labels' | 'assignees'>) {
+		for (const labelId of added(form.labels, has.labels)) await ensure(addLabel(id, labelId))
+		for (const labelId of added(has.labels, form.labels)) await removeLabel(id, labelId)
+		for (const userId of added(form.assignees, has.assignees)) await ensure(addAssignee(id, userId))
+		for (const userId of added(has.assignees, form.assignees)) await removeAssignee(id, userId)
 	}
 
-	// Throws what the server answered; what was written is not written twice
-	// for a new task.
+	async function saveNew(d: Draft) {
+		const fields = (since: Form) => changedFields(d.form, since, null, d.offers, !!d.parent)
+		const title = titleOf(d.form, null, d.offers, !!d.parent)
+		let has: Pick<Form, 'labels' | 'assignees'> = {labels: [], assignees: []}
+		if (!d.created) {
+			const form = copyOf(d.form)
+			const {id} = await createTask(d.project.id, {...fields(formOf(null, d.offers)), title})
+			d.created = {id, title, form}
+		} else {
+			// What was changed since, and what the server has of the rest: a
+			// failed try may have got further than its answer said.
+			const changed = {...fields(d.created.form), title}
+			if (title === d.created.title) delete (changed as Partial<typeof changed>).title
+			if (Object.keys(changed).length) {
+				const form = copyOf(d.form)
+				await patchTask(d.created.id, changed)
+				d.created = {id: d.created.id, title, form}
+			}
+			const task = await getTask(d.created.id)
+			has = {labels: task.labels ?? [], assignees: task.assignees ?? []}
+		}
+		await savePeople(d.created.id, d.form, has)
+		if (d.parent) await ensure(addSubtask(d.parent.id, d.created.id))
+	}
+
+	// Throws what the server answered. A new task is created once.
 	async function save() {
 		const d = draft.value!
 		if (d.original) {
 			const changed = changedFields(d.form, d.base, d.original, d.offers, !!d.parent)
 			if (Object.keys(changed).length) await patchTask(d.original.id, changed)
-			await savePeople(d.original.id, d)
+			await savePeople(d.original.id, d.form, d.base)
 		} else {
-			if (d.createdId === null) {
-				const fields = changedFields(d.form, formOf(null, d.offers), null, d.offers, !!d.parent)
-				const title = titleOf(d.form, null, d.offers, !!d.parent)
-				d.createdId = (await createTask(d.project.id, {...fields, title})).id
-			}
-			await savePeople(d.createdId, d)
-			if (d.parent) await ensure(addSubtask(d.parent.id, d.createdId))
+			await saveNew(d)
 		}
-		d.base = structuredClone(JSON.parse(JSON.stringify(d.form)) as Form)
+		d.base = copyOf(d.form)
 	}
 
 	// The circle of a subtask in the form of its task; written at once.
