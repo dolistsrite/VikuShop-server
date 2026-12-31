@@ -12,12 +12,20 @@ export const doneArticles = (tasks: Task[]): Article[] =>
 export function mergeDone(cached: Task[], recent: Task[], open: Task[]): Task[] {
 	const openIds = new Set(open.map((t) => t.id))
 	const byId = new Map(cached.filter((t) => !openIds.has(t.id)).map((t) => [t.id, t]))
-	for (const task of recent) byId.set(task.id, task)
+	// An unchanged one stays the same object: its row is not drawn again.
+	for (const task of recent) {
+		const known = byId.get(task.id)
+		if (!known || JSON.stringify(known) !== JSON.stringify(task)) byId.set(task.id, task)
+	}
 	return [...byId.values()].map((task) => {
 		const subtask = task.related_tasks?.subtask
 		if (!subtask) return task
 		// The relation of a task loaded earlier may tell of an older state.
-		const stubs = subtask.map((s) => openIds.has(s.id) ? {...s, done: false} : byId.has(s.id) ? {...s, done: true} : s)
+		const stubs = subtask.map((s) => {
+			const done = openIds.has(s.id) ? false : byId.has(s.id) ? true : s.done
+			return done === s.done ? s : {...s, done}
+		})
+		if (stubs.every((s, i) => s === subtask[i])) return task
 		return {...task, related_tasks: {...task.related_tasks, subtask: stubs}}
 	})
 }
