@@ -95,6 +95,15 @@ describe('list page', () => {
 		expect(badges[0].find('svg').attributes('data-icon')).toBe('flag_outlined')
 	})
 
+	it('shows an older offer title rewritten, without writing anything', async () => {
+		tasks = tasks.map((t) => t.id === 4 ? {...t, title: '4,99 EUR - 500 g - #Aldi'} : t)
+		const calls = server(routes())
+		const {app} = await open('/projects/5')
+		expect(titles(app).join()).toContain('@\u00A04,99€')
+		expect(titles(app).join()).not.toContain('EUR')
+		expect(writes(calls)).toEqual([])
+	})
+
 	it('offers no new task in a list shared for reading only', async () => {
 		server(routes(0))
 		const {app} = await open('/projects/5')

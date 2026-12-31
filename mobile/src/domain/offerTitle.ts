@@ -1,5 +1,5 @@
 // Port of app/lib/features/offers/application/offer_title.dart, without
-// offerTitleInText and priceTitleAsOffer, which only the app shows.
+// offerTitleInText, which only the app shows.
 import {
 	allMatches,
 	blank,
@@ -93,6 +93,24 @@ function cutAtTail(title: string): {product: string, tail: string, offer: Offer}
 		from = from > 0 ? title.lastIndexOf(separator, from - 1) : -1
 	}
 	return null
+}
+
+// A price with a euro sign at the very end: "1,49€", "1.49 €". Not the tail of
+// a longer number: "1.299€" is no price here.
+const endsInPrice = /(?<![\d.,])\d+(?:[.,]\d{1,2})?\s*€$/
+
+// The canonical title of one that ends in a price with a euro sign (#307), or
+// null for any other: already canonical, with a "·", or without a product.
+export function priceTitleAsOffer(title: string): string | null {
+	const plain = title.trim()
+	if (!endsInPrice.test(plain) || plain.includes('·') || splitOfferTitle(plain)) return null
+	const {product: read, offer} = readOfferTitle(plain)
+	const product = read.trim()
+	if (offer.price === undefined || product === '' || product.endsWith('·') || /\s[-–]$/.test(product) ||
+		product.includes('€') || !/\p{L}/u.test(product)) return null
+	const composed = composeOfferTitle(product, offer)
+	// A net: the canonical title must read back as the same price.
+	return readOfferTitle(composed).offer.price === offer.price ? composed : null
 }
 
 const baseLabel = (offer: Offer): string => offerUnits[offer.unit!].baseLabel.replaceAll(' ', '')

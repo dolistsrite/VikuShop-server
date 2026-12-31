@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import {computed} from 'vue'
 import type {Task} from '../api/types'
-import {offerTitleForDisplay} from '../domain/offerDisplay'
-import {splitOfferTitle} from '../domain/offerTitle'
+import {rowTitle} from '../domain/rowTitle'
 import {dueBadge, spanText} from '../domain/span'
 import AppIcon from '../icons/AppIcon.vue'
 import LabelChip from './LabelChip.vue'
@@ -12,9 +11,7 @@ import StarButton from './StarButton.vue'
 const props = defineProps<{task: Task, depth: number, list?: {title: string, color: string}, noStar?: boolean}>()
 const emit = defineEmits<{done: [], favorite: []}>()
 
-const split = computed(() => splitOfferTitle(props.task.title))
-const title = computed(() => split.value?.product ?? offerTitleForDisplay(props.task.title))
-const offer = computed(() => split.value && offerTitleForDisplay(split.value.offer))
+const title = computed(() => rowTitle(props.task.title, (props.task.labels ?? []).map((l) => l.title)))
 const span = computed(() => spanText(props.task, new Date(), {subtask: props.depth > 0}))
 const due = computed(() => dueBadge(props.task, new Date()))
 const people = computed(() => (props.task.assignees ?? []).map((u) => (u.name || u.username).charAt(0).toUpperCase()))
@@ -48,11 +45,11 @@ const people = computed(() => (props.task.assignees ?? []).map((u) => (u.name ||
 			class="task-body"
 			:to="`/tasks/${task.id}`"
 		>
-			<span class="task-title">{{ title }}</span>
+			<span class="task-title">{{ title.product }}</span>
 			<span
-				v-if="offer"
+				v-if="title.offer"
 				class="task-offer"
-			>{{ offer }}</span>
+			>{{ title.offer }}</span>
 			<span
 				v-if="list || span || due || task.labels?.length"
 				class="task-meta"
