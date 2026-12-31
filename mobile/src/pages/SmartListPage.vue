@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import KeptNotices from '../components/KeptNotices.vue'
 import {t} from '../i18n'
 import {computed} from 'vue'
 import {useRoute} from 'vue-router'
@@ -50,6 +51,7 @@ const sub = computed(() => !articles.value ? '' : articles.value.length ? t.open
 			:title="list === 'assigned' ? t.assigned : t.favoriteTasks"
 			:sub="sub"
 		/>
+		<KeptNotices />
 		<Notice v-if="error || failed">
 			{{ error || failed }}
 		</Notice>

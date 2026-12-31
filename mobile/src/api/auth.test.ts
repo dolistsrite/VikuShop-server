@@ -79,6 +79,15 @@ describe('logout', () => {
 		expect(await logout()).toBe(false)
 		expect(getToken()).toBe(jwt(1))
 	})
+
+	it('stays signed in when the server is too busy to end the session', async () => {
+		serve(() => json(429, {}))
+		localStorage.setItem('token', jwt(1))
+		const {getToken, logout} = await load()
+
+		expect(await logout()).toBe(false)
+		expect(getToken()).toBe(jwt(1))
+	})
 })
 
 describe('OpenID', () => {

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import KeptNotices from '../components/KeptNotices.vue'
 import {t} from '../i18n'
 import {computed, onMounted, onUnmounted, ref} from 'vue'
 import {useRoute} from 'vue-router'
@@ -110,6 +111,7 @@ function listOf(projectId: number) {
 				<AppIcon name="tune" />
 			</RouterLink>
 		</form>
+		<KeptNotices />
 		<Notice v-if="search.error">
 			{{ search.error }}
 		</Notice>

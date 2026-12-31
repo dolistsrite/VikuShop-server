@@ -53,7 +53,11 @@ export const useDraft = defineStore('draft', () => {
 		draft.value = null
 		const turn = ++loading
 		autoEnd = false
-		const original = from.id ? await getTask(from.id) : null
+		const original = from.id ? await getTask(from.id).catch((e) => {
+			// Deleted elsewhere: the cached lists still have it.
+			if (e instanceof ApiError && e.status === 404) projects.forget([from.id!])
+			throw e
+		}) : null
 		const stub = original?.related_tasks?.parenttask?.[0] ?? null
 		const parent = from.parent ? await getTask(from.parent) : stub
 		const projectId = original?.project_id ?? parent?.project_id ?? from.project!

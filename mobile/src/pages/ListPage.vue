@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import KeptNotices from '../components/KeptNotices.vue'
 import {t} from '../i18n'
 import {computed, onUnmounted, ref} from 'vue'
 import {useRoute} from 'vue-router'
@@ -119,6 +120,7 @@ const color = computed(() => project.value?.hex_color ? `#${project.value.hex_co
 			:title="project?.title ?? ''"
 			:sub="sub"
 		/>
+		<KeptNotices />
 		<Notice v-if="error || failed">
 			{{ error || failed }}
 		</Notice>

@@ -336,6 +336,17 @@ describe('saving again after a step failed', () => {
 	})
 })
 
+// As the app's parent line: the title shown like in a row, nothing else read
+// into it.
+describe('the line of the task above a subtask', () => {
+	it('keeps count and price together as the rows do', async () => {
+		server(routes())
+		tasks = linked([task(1, {title: '2× 500g Mehl', project_id: 5}), task(2, {title: 'x', project_id: 5})], [[1, 2]])
+		const {app} = await open('/tasks/2')
+		expect(app.find('.parent-line .value').element.textContent).toBe('2×\u00A0500g Mehl')
+	})
+})
+
 describe('main tasks', () => {
 	it('have a title and no offer fields, show their list and subtasks', async () => {
 		server(routes())

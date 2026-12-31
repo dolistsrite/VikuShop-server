@@ -1,4 +1,5 @@
 import {createRouter, type RouteRecordRaw, type RouterHistory} from 'vue-router'
+import {useKept} from './stores/kept'
 import AccountPage from './pages/AccountPage.vue'
 import ListPage from './pages/ListPage.vue'
 import LoginPage from './pages/LoginPage.vue'
@@ -43,6 +44,7 @@ export function createAppRouter(history: RouterHistory) {
 	})
 	// A form left for good starts fresh the next time.
 	router.afterEach((to, _from, failure) => {
+		if (!failure) useKept().arrived()
 		if (!failure && !['task', 'new-task', 'pick-labels', 'pick-people'].includes(to.name as string)) useDraft().reset()
 	})
 	return router

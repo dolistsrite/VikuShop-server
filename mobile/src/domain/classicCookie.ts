@@ -6,5 +6,5 @@ function write(value: string, maxAge: number): void {
 	document.cookie = `${COOKIE}=${value}; Path=/; Max-Age=${maxAge}; SameSite=Lax${secure}`
 }
 
-export const setClassic = () => write('classic', 365 * 24 * 60 * 60)
+export const setClassic = (maxAge = 365 * 24 * 60 * 60) => write('classic', maxAge)
 export const clearClassic = () => write('', 0)

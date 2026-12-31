@@ -134,6 +134,10 @@ export const en: Messages = {
 	trashTask: (title: string) => `“${title}” moves to the trash for everyone. You can restore it there for 30 days.`,
 	trashSubtask: (title: string) => `“${title}” moves to the trash for everyone. You can restore it there for 30 days.`,
 
+	keptNoRight: (count: number) => `${count} ${count === 1 ? 'subtask' : 'subtasks'} not deleted (no permission)`,
+	keptShared: (count: number) => `${count} ${count === 1 ? 'subtask' : 'subtasks'} not deleted (on another task)`,
+	keptFailed: (count: number) => `${count} ${count === 1 ? 'subtask' : 'subtasks'} not deleted (error)`,
+
 	spanToday: 'today',
 	spanTomorrow: 'tomorrow',
 	from: (date: string) => `from ${date}`,

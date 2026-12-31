@@ -3,6 +3,7 @@ import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
 import {json} from '../api/testServer'
 import type {Task} from '../api/types'
 import {linked, task} from '../domain/testTask'
+import {useProjects} from '../stores/projects'
 import {open, page, server, writes} from '../testApp'
 
 const project = {
@@ -255,5 +256,32 @@ describe('list page', () => {
 		await router.push('/projects/5')
 		await flushPromises()
 		expect(titles(app).slice(0, 2)).toEqual(['Butter', 'Später'])
+	})
+
+	// Two done tasks changed elsewhere so that the total stays: one deleted, one
+	// ticked. And one restored from the bin, which keeps its old time.
+	it('drops a done task that was deleted elsewhere', async () => {
+		showDone()
+		server(routes())
+		const {app, router} = await open('/projects/5')
+		await app.find('[data-testid=done-head]').trigger('click')
+		expect(titles(app)).toContain('Salz')
+		tasks = tasks.filter((t) => t.id !== 7).map((t) => t.id === 4 ? {...t, done: true, updated: '2027-01-01T00:00:00Z'} : t)
+		await router.push('/account')
+		await router.push('/projects/5')
+		await flushPromises()
+		await app.find('[data-testid=done-head]').trigger('click')
+		expect(titles(app)).not.toContain('Salz')
+		expect(titles(app)).toContain('Butter')
+	})
+
+	it('drops a task whose page says it is gone', async () => {
+		showDone()
+		server({...routes(), 'GET /tasks/7': () => json(404, {code: 4002})})
+		const {router} = await open('/projects/5')
+		await router.push('/tasks/7')
+		await flushPromises()
+		expect(useProjects().lists[5]!.done!.map((t) => t.id)).not.toContain(7)
+		expect(useProjects().lists[5]!.done!.map((t) => t.id)).toContain(3)
 	})
 })
