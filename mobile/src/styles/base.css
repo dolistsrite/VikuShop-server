@@ -581,6 +581,13 @@ button:disabled {
 }
 
 /* A focused field is not left under the footer. */
+/* Pulling down from the top reloads the page on Android, and what was filled
+in is only in memory. */
+html:has(.form-page),
+html:has([data-page^='pick-']) {
+	overscroll-behavior-y: contain;
+}
+
 html:has(.form-footer) {
 	scroll-padding-bottom: 96px;
 }
@@ -917,6 +924,11 @@ label.row {
 }
 
 /* Hundreds of done entries: only those on screen are laid out. */
+/* Watched, to bring the next rows. */
+.more-rows {
+	height: 1px;
+}
+
 .done-section .article {
 	content-visibility: auto;
 	contain-intrinsic-size: auto 200px;
