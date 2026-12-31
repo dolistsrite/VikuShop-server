@@ -1,0 +1,122 @@
+import {flushPromises} from '@vue/test-utils'
+import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
+import {json} from '../api/testServer'
+import type {Task} from '../api/types'
+import {linked, task} from '../domain/testTask'
+import {open, page, server, writes} from '../testApp'
+
+const project = {
+	id: 5, title: 'Einkaufen', position: 1, hex_color: '2e7d32', parent_project_id: 0, is_archived: false,
+	is_favorite: false, max_permission: 2, views: [{id: 9, view_kind: 'list', position: 1}],
+}
+const at = (id: number, over: Partial<Task> = {}) => task(id, {project_id: 5, position: id, ...over})
+
+let tasks: Task[]
+const fixture = () => linked([
+	at(1, {title: 'Äpfel'}),
+	at(2, {title: 'Äpfel Elstar · 1× 1kg @ 1,79€ (1,79€/kg)', start_date: '2026-01-01T00:00:00', end_date: '2099-01-03T23:59:00'}),
+	at(3, {title: 'Äpfel alt', done: true}),
+	at(4, {title: 'Butter', is_favorite: true}),
+	at(6, {title: 'Später', start_date: '2099-01-01T00:00:00Z'}),
+	at(7, {title: 'Salz', done: true}),
+], [[1, 2], [1, 3]])
+
+function routes(max_permission = 2) {
+	const list = (done: boolean) => () => json(200, page(tasks.filter((t) => t.done === done)))
+	return {
+		'GET /projects?expand=permissions': page([{...project, max_permission}]),
+		'GET /projects/5/views/9/tasks?filter=done = false': list(false),
+		'GET /projects/5/tasks?filter=done = true': list(true),
+		'PATCH /tasks/4': () => patch(4),
+		'PATCH /tasks/7': () => patch(7),
+	}
+}
+function patch(id: number) {
+	tasks = tasks.map((t) => t.id === id ? {...t, done: !t.done} : t)
+	return json(200, tasks.find((t) => t.id === id))
+}
+
+beforeEach(() => {
+	localStorage.clear()
+	tasks = fixture()
+})
+afterEach(() => {
+	vi.unstubAllGlobals()
+	document.body.innerHTML = ''
+})
+
+type App = Awaited<ReturnType<typeof open>>['app']
+const titles = (app: App) => app.findAll('.task-title').map((t) => t.text())
+
+describe('list page', () => {
+	it('shows the open entries with their subtasks and the offer in two lines', async () => {
+		server(routes())
+		const {app} = await open('/projects/5')
+		expect(app.find('h1').text()).toBe('Einkaufen')
+		expect(app.find('.list-head p').text()).toBe('3 offen')
+		expect(titles(app)).toEqual(['Äpfel', 'Äpfel Elstar', 'Butter', 'Später'])
+		expect(app.find('.task-offer').text()).toContain('1×\u00A01kg')
+		expect(app.find('.task-span').text()).toBe('01.01.26–03.01.99')
+		expect(app.find('[data-testid=toggle]').text()).toBe('1 von 2 Unteraufgaben offen')
+		expect(app.find('a[href="/tasks/new?project=5"]').text()).toBe('Neue Aufgabe')
+	})
+
+	it('offers no new task in a list shared for reading only', async () => {
+		server(routes(0))
+		const {app} = await open('/projects/5')
+		expect(app.find('.fab').exists()).toBe(false)
+	})
+
+	it('folds subtasks away and remembers it', async () => {
+		server(routes())
+		const first = (await open('/projects/5')).app
+		await first.find('[data-testid=toggle]').trigger('click')
+		expect(titles(first)).not.toContain('Äpfel Elstar')
+		first.unmount()
+
+		const {app} = await open('/projects/5')
+		expect(titles(app)).not.toContain('Äpfel Elstar')
+		expect(app.find('[data-testid=toggle]').attributes('aria-expanded')).toBe('false')
+	})
+
+	it('ticks a task with a patch and loads the list again', async () => {
+		const calls = server(routes())
+		const {app} = await open('/projects/5')
+		await app.findAll('[data-testid=done]')[2]!.trigger('click')
+		await flushPromises()
+		expect(writes(calls)).toEqual([['PATCH /tasks/4', {done: true}]])
+		expect(titles(app)).not.toContain('Butter')
+		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (2)')
+	})
+
+	it('keeps the done ones folded away; their circle opens them again', async () => {
+		const calls = server(routes())
+		const {app} = await open('/projects/5')
+		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (1)')
+		expect(titles(app)).not.toContain('Salz')
+		await app.find('[data-testid=done-head]').trigger('click')
+		expect(titles(app)).toContain('Salz')
+		await app.find('.done-section [data-testid=done]').trigger('click')
+		await flushPromises()
+		expect(writes(calls)).toEqual([['PATCH /tasks/7', {done: false}]])
+		expect(titles(app)).toContain('Salz')
+		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (0)')
+	})
+
+	it('sorts and filters as set in the options, and keeps that', async () => {
+		server(routes())
+		const {app, router} = await open('/projects/5')
+		await app.find('[data-testid=options]').trigger('click')
+		await flushPromises()
+		expect(app.find('input[name=showDone]').exists()).toBe(false)
+		await app.find('input[name=hideNotStarted]').setValue(true)
+		await app.find('input[name=favoritesFirst]').setValue(true)
+		await app.find('select[name=sort]').setValue('createdDesc')
+		await router.push('/projects/5')
+		await flushPromises()
+		expect(titles(app)).toEqual(['Butter', 'Äpfel', 'Äpfel Elstar'])
+		expect(app.find('.list-head p').text()).toBe('2 offen')
+		expect(JSON.parse(localStorage.getItem('mobile.list.5')!))
+			.toMatchObject({hideNotStarted: true, favoritesFirst: true, sort: 'createdDesc'})
+	})
+})

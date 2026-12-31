@@ -1,0 +1,36 @@
+/* The colours of the app's brand scheme (app/lib/app/theme/app_theme.dart). */
+:root {
+	color-scheme: light dark;
+	--primary: #0058cc;
+	--on-primary: #ffffff;
+	--primary-container: #d9e2ff;
+	--on-primary-container: #00419c;
+	--secondary-container: #dce2f9;
+	--on-secondary-container: #404659;
+	--surface: #f8f9ff;
+	--surface-container: #e8eefa;
+	--on-surface: #161c24;
+	--on-surface-variant: #3f4753;
+	--outline: #6f7884;
+	--outline-variant: #bfc7d5;
+	--error: #ba1a1a;
+	--highlight: #f5ae39;
+}
+
+@media (prefers-color-scheme: dark) {
+	:root {
+		--primary: #b0c6ff;
+		--on-primary: #002c6f;
+		--primary-container: #00419c;
+		--on-primary-container: #d9e2ff;
+		--secondary-container: #404659;
+		--on-secondary-container: #dce2f9;
+		--surface: #0e141c;
+		--surface-container: #1a2028;
+		--on-surface: #dde3ee;
+		--on-surface-variant: #bfc7d5;
+		--outline: #89919e;
+		--outline-variant: #3f4753;
+		--error: #ffb4ab;
+	}
+}

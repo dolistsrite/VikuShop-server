@@ -1,0 +1,867 @@
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html {
+	background: var(--surface);
+	color: var(--on-surface);
+	font-family: -apple-system, system-ui, sans-serif;
+	line-height: 1.4;
+	-webkit-text-size-adjust: 100%;
+}
+
+body {
+	margin: 0;
+	padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+
+button,
+input,
+select,
+textarea {
+	color: inherit;
+	font: inherit;
+}
+
+/* Type and measures of the app (Material 3, the mocks at 1 px = 1 dp). */
+body {
+	font-size: 16px;
+	letter-spacing: 0.01em;
+}
+
+a {
+	color: var(--primary);
+}
+
+h1,
+p {
+	margin: 0;
+}
+
+button {
+	background: none;
+	border: 0;
+	padding: 0;
+	cursor: pointer;
+	text-align: start;
+}
+
+button:disabled {
+	cursor: default;
+}
+
+.page {
+	max-width: 640px;
+	min-height: 100dvh;
+	margin: 0 auto;
+}
+
+.page.narrow {
+	max-width: 400px;
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	padding: 32px 16px;
+}
+
+.topbar {
+	display: flex;
+	align-items: center;
+	height: 56px;
+	padding: 0 4px;
+}
+
+.topbar-title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+	padding-inline-start: 4px;
+	font-size: 22px;
+	font-weight: 400;
+}
+
+.iconbtn {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 48px;
+	height: 48px;
+	border-radius: 24px;
+	color: var(--on-surface-variant);
+}
+
+.notice {
+	margin: 8px 16px;
+	color: var(--error);
+	font-size: 14px;
+}
+
+.stack {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+}
+
+.button {
+	height: 52px;
+	min-width: 64px;
+	padding: 0 24px;
+	border-radius: 26px;
+	background: var(--primary);
+	color: var(--on-primary);
+	font-size: 16px;
+	font-weight: 500;
+	text-align: center;
+}
+
+.button.tonal {
+	background: var(--secondary-container);
+	color: var(--on-secondary-container);
+}
+
+.button:disabled {
+	background: color-mix(in srgb, var(--on-surface) 12%, transparent);
+	color: color-mix(in srgb, var(--on-surface) 38%, transparent);
+}
+
+.links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 16px;
+	justify-content: center;
+}
+
+/* An outlined field with its name in the frame. */
+.field {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	min-width: 0;
+	height: 48px;
+	padding: 0 12px;
+	border: 1px solid var(--outline);
+	border-radius: 4px;
+}
+
+.field:focus-within {
+	border-color: var(--primary);
+	box-shadow: 0 0 0 1px var(--primary);
+}
+
+.field-label {
+	position: absolute;
+	top: -9px;
+	inset-inline-start: 8px;
+	max-width: calc(100% - 12px);
+	overflow: hidden;
+	padding: 0 4px;
+	background: var(--surface);
+	color: var(--on-surface-variant);
+	font-size: 12px;
+	line-height: 16px;
+	white-space: nowrap;
+}
+
+.field input,
+.field select,
+.field textarea {
+	width: 100%;
+	min-width: 0;
+	padding: 0;
+	border: 0;
+	outline: none;
+	background: transparent;
+	font-size: 16px;
+}
+
+.card {
+	margin: 0 8px 8px;
+	border-radius: 12px;
+	background: color-mix(in srgb, var(--surface-container) 55%, var(--surface));
+}
+
+.row {
+	position: relative;
+	display: flex;
+	align-items: center;
+	gap: 16px;
+	width: 100%;
+	min-height: 48px;
+	padding: 0 16px;
+	color: var(--on-surface);
+	text-decoration: none;
+}
+
+.row + .row::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	inset-inline: 16px;
+	height: 1px;
+	background: var(--outline-variant);
+}
+
+.row-title {
+	flex: 1;
+	min-width: 0;
+}
+
+/* 48 plus the line between two rows. */
+.row + .row {
+	margin-top: 1px;
+}
+
+.row + .row::before {
+	top: -1px;
+}
+
+.row > .icon {
+	flex: none;
+}
+
+.icon.accent {
+	color: var(--primary);
+}
+
+.row > .icon:not([style], .accent) {
+	color: var(--on-surface-variant);
+}
+
+.account-name {
+	padding: 8px 16px 16px;
+	font-size: 22px;
+}
+
+.login-title {
+	text-align: center;
+	font-size: 24px;
+}
+
+/* Start page. */
+.starthead {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	height: 56px;
+	margin-bottom: 8px;
+	padding: 0 4px 0 8px;
+}
+
+.account {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-width: 0;
+	min-height: 48px;
+	color: var(--on-surface);
+	text-decoration: none;
+}
+
+.account-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.avatar {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 32px;
+	height: 32px;
+	border-radius: 50%;
+	background: var(--primary-container);
+	color: var(--on-primary-container);
+	font-size: 12px;
+	font-weight: 500;
+}
+
+.avatar.small {
+	width: 20px;
+	height: 20px;
+	margin-top: 14px;
+	background: var(--secondary-container);
+	color: var(--on-secondary-container);
+	font-size: 10px;
+}
+
+.group-head {
+	display: flex;
+	align-items: center;
+	height: 34px;
+	margin: 0;
+	padding: 0 8px;
+	color: var(--primary);
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.row-count {
+	color: var(--on-surface-variant);
+	font-size: 14px;
+}
+
+.fab {
+	position: fixed;
+	right: max(16px, calc(50vw - 304px));
+	bottom: calc(16px + env(safe-area-inset-bottom));
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	gap: 16px;
+	min-width: 136px;
+	height: 56px;
+	padding: 0 20px;
+	border-radius: 16px;
+	background: var(--primary-container);
+	color: var(--on-primary-container);
+	box-shadow: 0 3px 8px rgb(0 0 0 / 25%);
+	font-size: 14px;
+	font-weight: 500;
+	text-decoration: none;
+}
+
+/* Keeps the last row clear of the button. */
+.page.has-fab {
+	padding-bottom: 88px;
+}
+
+/* A list's name and count. */
+.list-head {
+	padding: 0 8px 16px;
+}
+
+.list-head h1 {
+	display: flex;
+	align-items: center;
+	gap: 5px;
+	min-height: 28px;
+	padding-inline-start: 3px;
+	font-size: 22px;
+	font-weight: 700;
+	line-height: 28px;
+}
+
+.list-head h1 .icon {
+	flex: none;
+}
+
+.list-head p {
+	margin-top: 8px;
+	color: var(--on-surface-variant);
+	font-size: 12px;
+	line-height: 16px;
+}
+
+/* Rows of tasks, as the app's: circle at 22, title at 56, 48 high. */
+.articles {
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.article {
+	position: relative;
+}
+
+.article + .article {
+	padding-top: 1px;
+}
+
+.article + .article::before {
+	content: '';
+	position: absolute;
+	top: 0;
+	inset-inline: 8px;
+	height: 1px;
+	background: var(--outline-variant);
+}
+
+.task {
+	display: flex;
+	align-items: flex-start;
+	padding-inline: calc(var(--depth) * 16px) 8px;
+}
+
+.check {
+	display: inline-flex;
+	flex: none;
+	align-items: center;
+	justify-content: center;
+	width: 44px;
+	height: 48px;
+}
+
+.circle {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 18px;
+	height: 18px;
+	border: 2px solid var(--on-surface-variant);
+	border-radius: 50%;
+}
+
+.done .circle {
+	border-color: var(--primary);
+	background: var(--primary);
+	color: var(--on-primary);
+}
+
+.task-body {
+	display: flex;
+	flex: 1;
+	flex-direction: column;
+	min-width: 0;
+	min-height: 48px;
+	padding: 12px 4px 2px 12px;
+	color: var(--on-surface);
+	text-decoration: none;
+	overflow-wrap: anywhere;
+}
+
+.task-title {
+	line-height: 24px;
+}
+
+.done .task-title {
+	color: var(--on-surface-variant);
+	text-decoration: line-through;
+}
+
+.task-offer {
+	color: var(--on-surface-variant);
+	font-size: 14px;
+	line-height: 20px;
+}
+
+.task-meta {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 2px 10px;
+	margin-top: 2px;
+	min-height: 18px;
+}
+
+.task-span {
+	display: inline-flex;
+	align-items: center;
+	gap: 2px;
+	color: var(--on-surface-variant);
+	font-size: 12px;
+	font-weight: 500;
+	letter-spacing: 0.04em;
+	line-height: 18px;
+}
+
+.chip {
+	padding: 1px 4px;
+	border-radius: 4px;
+	background: var(--secondary-container);
+	color: var(--on-secondary-container);
+	font-size: 11px;
+	font-weight: 500;
+	line-height: 13px;
+}
+
+.star.on {
+	color: var(--highlight);
+}
+
+.subtoggle {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	width: 100%;
+	height: 36px;
+	padding-inline-start: calc(50px + var(--depth) * 16px);
+	color: var(--primary);
+	font-size: 14px;
+	font-weight: 500;
+	line-height: 24px;
+}
+
+.subtoggle .icon {
+	margin-top: 2px;
+}
+
+/* A switch, as the app's. */
+.switch {
+	position: relative;
+	flex: none;
+	width: 52px;
+	height: 32px;
+	margin: 0;
+	appearance: none;
+	border: 2px solid var(--outline);
+	border-radius: 16px;
+	cursor: pointer;
+}
+
+.switch::after {
+	content: '';
+	position: absolute;
+	top: 6px;
+	left: 6px;
+	width: 16px;
+	height: 16px;
+	border-radius: 50%;
+	background: var(--outline);
+}
+
+.switch:checked {
+	border-color: var(--primary);
+	background: var(--primary);
+}
+
+.switch:checked::after {
+	top: 2px;
+	left: 22px;
+	width: 24px;
+	height: 24px;
+	background: var(--on-primary);
+}
+
+.done-head {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	width: 100%;
+	min-height: 48px;
+	padding: 0 12px;
+	border-top: 1px solid var(--outline-variant);
+	color: var(--on-surface-variant);
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.row-select {
+	max-width: 60%;
+	border: 0;
+	background: transparent;
+	color: var(--on-surface-variant);
+	font-size: 14px;
+	text-align: end;
+}
+
+/* The task's form, measured from the app: 16 at the sides, fields of 48. */
+.form-page,
+.task-form {
+	display: flex;
+	flex-direction: column;
+}
+
+.task-form {
+	flex: 1;
+}
+
+.form-fields {
+	min-width: 0;
+	margin: 0;
+	padding: 0 16px 8px;
+	border: 0;
+}
+
+.parent-line {
+	display: grid;
+	grid-template-columns: auto 1fr;
+	column-gap: 4px;
+	min-height: 40px;
+	margin-bottom: 16px;
+	color: var(--on-surface-variant);
+	font-size: 14px;
+	line-height: 20px;
+}
+
+.parent-line .value {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.form-fields > [data-field=title] {
+	margin-top: 8px;
+}
+
+.parent-line + [data-field=title] {
+	margin-top: 0;
+}
+
+.form-fields .notice {
+	margin: 4px 0 0;
+}
+
+.offer-row {
+	display: grid;
+	grid-template-columns: 42fr 36px 56fr 36px 81fr 36px 84fr;
+	align-items: center;
+	margin-top: 12px;
+}
+
+.offer-row .field {
+	gap: 0;
+}
+
+.offer-row select {
+	appearance: none;
+}
+
+.select-arrow {
+	flex: none;
+	pointer-events: none;
+}
+
+.sign {
+	text-align: center;
+}
+
+.unit-price {
+	height: 30px;
+	margin: 0;
+	padding: 8px 0 0 16px;
+	font-size: 12px;
+	line-height: 16px;
+	color: var(--on-surface-variant);
+}
+
+.field.gap {
+	margin-top: 12px;
+}
+
+.date-row,
+.half-row {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 8px;
+	margin-top: 14px;
+}
+
+.half-row {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.tile {
+	background: none;
+	color: var(--on-surface);
+	cursor: pointer;
+}
+
+.tile .icon {
+	flex: none;
+	margin-inline-start: 2px;
+	color: var(--on-surface-variant);
+}
+
+.tile-value {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.field .overlay {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	cursor: pointer;
+}
+
+.tile:has(.overlay:focus-visible),
+button.tile:focus-visible {
+	border-color: var(--primary);
+	box-shadow: 0 0 0 1px var(--primary);
+}
+
+.section-row {
+	display: flex;
+	align-items: center;
+	gap: 20px;
+	width: 100%;
+	min-height: 48px;
+	margin: 0;
+	padding: 0;
+	color: var(--primary);
+	font-size: 16px;
+	font-weight: 400;
+}
+
+.labels-row {
+	margin-top: 9px;
+	border-block: 1px solid var(--outline-variant);
+}
+
+.chips {
+	display: flex;
+	flex: 1;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 4px;
+}
+
+.field.description {
+	height: auto;
+	min-height: 64px;
+	margin-top: 13px;
+	padding-block: 8px;
+}
+
+.description .icon {
+	flex: none;
+	color: var(--on-surface-variant);
+}
+
+.description textarea {
+	resize: none;
+	field-sizing: content;
+}
+
+.description p {
+	white-space: pre-wrap;
+	overflow-wrap: anywhere;
+}
+
+[data-field=subtasks] {
+	padding: 0 16px 16px;
+}
+
+.subtask {
+	display: flex;
+	flex-direction: column;
+	justify-content: center;
+	min-height: 48px;
+	padding: 4px 0 4px 44px;
+	color: var(--on-surface);
+	text-decoration: none;
+}
+
+.subtask.done .task-title {
+	color: var(--on-surface-variant);
+	text-decoration: line-through;
+}
+
+.subtask.add {
+	flex-direction: row;
+	align-items: center;
+	justify-content: flex-start;
+	gap: 8px;
+	color: var(--primary);
+}
+
+.form-footer {
+	position: sticky;
+	bottom: 0;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: flex-end;
+	margin-top: auto;
+	padding: 12px 16px;
+	padding-bottom: calc(12px + env(safe-area-inset-bottom));
+	border-top: 1px solid var(--outline-variant);
+	background: var(--surface);
+}
+
+.form-footer .notice {
+	width: 100%;
+	margin: 0 0 8px;
+}
+
+.button.save {
+	min-width: 195px;
+}
+
+.scrim {
+	position: fixed;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	padding: 24px;
+	background: rgb(0 0 0 / 40%);
+}
+
+.dialog {
+	display: flex;
+	flex-direction: column;
+	gap: 16px;
+	max-width: 360px;
+	padding: 24px;
+	border-radius: 28px;
+	background: var(--surface-container);
+}
+
+.dialog h2 {
+	margin: 0;
+	font-size: 22px;
+	font-weight: 400;
+}
+
+.dialog-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 8px;
+}
+
+.text-button {
+	min-height: 40px;
+	padding: 0 12px;
+	color: var(--primary);
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.pick-search {
+	margin: 8px 16px 12px;
+}
+
+label.row {
+	cursor: pointer;
+}
+
+.tick {
+	width: 20px;
+	height: 20px;
+	accent-color: var(--primary);
+}
+
+/* The year must not be cut off in a third of the row. */
+.date-row .tile {
+	gap: 6px;
+	padding: 0 4px 0 10px;
+}
+
+.date-row .tile .icon {
+	margin-inline-start: 0;
+}
+
+@media (max-width: 374px) {
+	.date-row .tile {
+		gap: 4px;
+		padding-inline-start: 6px;
+	}
+
+	.date-row .tile-value {
+		font-size: 15px;
+	}
+}
+
+/* The narrow fields of the offer row: 8 inside, names not cut. */
+.offer-row .field {
+	padding: 0 6px 0 8px;
+}
+
+.offer-row .field-label {
+	inset-inline-start: 4px;
+	max-width: none;
+	padding: 0 2px;
+}
