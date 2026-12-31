@@ -7,15 +7,18 @@ import {listLabels} from '../api/labels'
 import {listTasks, patchTask} from '../api/tasks'
 import type {Task} from '../api/types'
 import {errorText} from '../composables/errorText'
-import {mergeHits, missingParentIds, type SearchOptions, searchQueries, titleMatches} from '../domain/search'
+import {MAX_HITS, mergeHits, missingParentIds, type SearchOptions, searchQueries, titleMatches} from '../domain/search'
 import {parseSearchQuery} from '../domain/searchQuery'
+import {type ListSort, sortHits} from '../domain/sort'
 
 export const SEARCH_PREF = 'mobile.search'
-export const searchDefaults = () => ({showDone: false})
+export const searchDefaults = () => ({showDone: false, sort: 'manual' as ListSort})
 
 export const useSearch = defineStore('search', () => {
 	const text = ref('')
-	const found = ref<{key: string, hits: Task[], parents: Task[]} | null>(null)
+	// All hits in their order; the page shows the first MAX_HITS. `text` is
+	// what was searched for.
+	const found = ref<{key: string, text: string, hits: Task[], parents: Task[]} | null>(null)
 	const error = ref('')
 	// Only the newest search writes.
 	let turn = 0
@@ -31,6 +34,7 @@ export const useSearch = defineStore('search', () => {
 	async function run(options: SearchOptions) {
 		const mine = ++turn
 		const key = keyOf(options)
+		const searched = text.value.trim()
 		const query = parseSearchQuery(text.value)
 		if ('text' in query && !query.text) {
 			found.value = null
@@ -42,13 +46,14 @@ export const useSearch = defineStore('search', () => {
 			const groups = await Promise.all(searchQueries(query, labels, options).map((q) => listTasks(q)))
 			let hits = mergeHits(groups)
 			if ('text' in query) hits = hits.filter((t) => titleMatches(t, query.text))
-			const missing = missingParentIds(hits)
+			hits = sortHits(hits, options.sort ?? 'manual')
+			const missing = missingParentIds(hits.slice(0, MAX_HITS))
 			const parents: Task[] = []
 			for (let i = 0; i < missing.length; i += 50) {
 				parents.push(...await listTasks({filter: `id in ${missing.slice(i, i + 50).join(',')}`}))
 			}
 			if (mine !== turn) return
-			found.value = {key, hits, parents}
+			found.value = {key, text: searched, hits, parents}
 			error.value = ''
 		} catch (e) {
 			if (mine !== turn) return

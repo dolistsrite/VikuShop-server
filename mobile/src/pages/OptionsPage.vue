@@ -52,6 +52,22 @@ const search = query.search ? usePref(SEARCH_PREF, searchDefaults()) : null
 					>
 				</label>
 			</div>
+			<h2 class="group-head">
+				{{ t.sort }}
+			</h2>
+			<div class="card">
+				<RouterLink
+					class="row row-choice"
+					:to="{path: '/pick/sort', query: {search: 1}}"
+					data-testid="sort"
+				>
+					<span class="row-stack">
+						<span class="row-title">{{ t.sortBy }}</span>
+						<span class="row-value">{{ search.sort === 'manual' ? t.searchSortDefault : t.sortNames[search.sort] ?? t.searchSortDefault }}</span>
+					</span>
+					<AppIcon name="chevron_right" />
+				</RouterLink>
+			</div>
 		</template>
 		<template v-if="list">
 			<h2 class="group-head">

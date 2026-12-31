@@ -64,6 +64,10 @@ export const en: Messages = {
 	startReached: 'From start date only',
 	sort: 'Sort',
 	sortBy: 'Sort by',
+	searchSortDefault: 'Default',
+	noResults: 'Nothing found',
+	noResultsBody: (query: string) => `Nothing on this device matches “${query}”.`,
+	moreTasks: (count: number) => `${count} ${count === 1 ? 'more task matches' : 'more tasks match'}. Type more to narrow it down.`,
 	sortNames: {
 		manual: 'Manually',
 		titleAsc: 'Title (A–Z)',
