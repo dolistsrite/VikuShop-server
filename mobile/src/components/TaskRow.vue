@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import UnbrokenPrices from './UnbrokenPrices.vue'
 import {t} from '../i18n'
 import {computed} from 'vue'
 import type {Task} from '../api/types'
@@ -48,11 +49,11 @@ const people = computed(() => (props.task.assignees ?? []).map((u) => (u.name ||
 			class="task-body"
 			:to="`/tasks/${task.id}`"
 		>
-			<span class="task-title">{{ title.product }}</span>
+			<span class="task-title"><UnbrokenPrices :text="title.product" /></span>
 			<span
 				v-if="title.offer"
 				class="task-offer"
-			>{{ title.offer }}</span>
+			><UnbrokenPrices :text="title.offer" /></span>
 			<span
 				v-if="list || span || due || marks?.length || task.labels?.length"
 				class="task-meta"

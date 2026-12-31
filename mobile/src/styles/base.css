@@ -1050,3 +1050,7 @@ label.row {
 	/* Not a gap of its own between the two lines. */
 	margin-top: -2px;
 }
+
+.nowrap {
+	white-space: nowrap;
+}
