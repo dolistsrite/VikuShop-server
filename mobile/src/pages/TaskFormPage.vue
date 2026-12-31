@@ -30,7 +30,12 @@ const store = useDraft()
 // Fixed for the page's life: the route changes while it is being left.
 const key = route.fullPath
 const number = (value: unknown) => typeof value === 'string' ? Number(value) : undefined
-const from = {id: number(route.params.id), project: number(route.query.project), parent: number(route.query.parent)}
+const from = {
+	id: number(route.params.id),
+	project: number(route.query.project),
+	parent: number(route.query.parent),
+	copy: number(route.query.copy),
+}
 
 const {error} = useLoad(() => store.load(key, from))
 const {asking, decide} = useUnsavedGuard(store.loses)
@@ -58,6 +63,11 @@ async function toggleSubtask(task: Task) {
 		failed.value = errorText(e, t.changeFailed)
 	}
 }
+// #554: the form of a new subtask under the same task, filled from this one.
+function duplicate() {
+	const {parent, original} = draft.value!
+	void router.push({path: '/tasks/new', query: {parent: parent!.id, copy: original!.id}})
+}
 async function save() {
 	if (busy.value || !store.canSave) return
 	busy.value = true
@@ -83,6 +93,7 @@ async function save() {
 				v-if="draft?.original && !readonly"
 				:task="draft.original"
 				:subtask="!!draft.parent"
+				@duplicate="duplicate"
 				@deleted="(ids, kept) => leaveDeleted(draft!.original!, ids, kept)"
 				@failed="failed = $event"
 			/>

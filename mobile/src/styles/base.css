@@ -1074,7 +1074,12 @@ label.row {
 	width: 100%;
 	height: 48px;
 	padding: 0 16px;
+	white-space: nowrap;
 	color: var(--error);
+}
+
+.menu-item.plain {
+	color: var(--on-surface);
 }
 
 .delete-scrim {

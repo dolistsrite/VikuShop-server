@@ -95,6 +95,7 @@ export const de = {
 	newSubtask: 'Neue Unteraufgabe',
 	editTask: 'Aufgabe bearbeiten',
 	editSubtask: 'Unteraufgabe bearbeiten',
+	duplicateSubtask: 'Unteraufgabe duplizieren',
 	headTask: 'Aufgabe:',
 	headList: 'Liste:',
 	product: 'Produkt',

@@ -96,6 +96,7 @@ export const en: Messages = {
 	newSubtask: 'New subtask',
 	editTask: 'Edit task',
 	editSubtask: 'Edit subtask',
+	duplicateSubtask: 'Duplicate subtask',
 	headTask: 'Task:',
 	headList: 'List:',
 	product: 'Product',

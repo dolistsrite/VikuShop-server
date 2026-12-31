@@ -1,6 +1,6 @@
 <script setup lang="ts">
-// "⋮" with "Löschen" on the edit page, and the app's questions
-// (delete_task_dialog.dart). The server keeps deleted tasks in its trash.
+// "⋮" on the edit page: "Unteraufgabe duplizieren" for a subtask (#554), and
+// "Löschen" with the app's questions (delete_task_dialog.dart). The server keeps deleted tasks in its trash.
 import {t} from '../i18n'
 import {computed, ref} from 'vue'
 import {getProject} from '../api/projects'
@@ -16,7 +16,7 @@ import {useProjects} from '../stores/projects'
 type Fate = 'goes' | 'noRight' | 'shared' | 'unread'
 
 const props = defineProps<{task: Task, subtask: boolean}>()
-const emit = defineEmits<{deleted: [ids: number[], kept: string[]], failed: [text: string]}>()
+const emit = defineEmits<{duplicate: [], deleted: [ids: number[], kept: string[]], failed: [text: string]}>()
 const projects = useProjects()
 
 const menu = ref(false)
@@ -45,6 +45,11 @@ async function fateOf(id: number): Promise<Fate> {
 	} catch {
 		return 'unread'
 	}
+}
+
+function duplicate() {
+	menu.value = false
+	emit('duplicate')
 }
 
 async function ask() {
@@ -120,6 +125,20 @@ async function remove() {
 				role="menu"
 				@keydown.esc="menu = false"
 			>
+				<button
+					v-if="subtask"
+					class="menu-item plain"
+					type="button"
+					role="menuitem"
+					data-testid="duplicate"
+					@click="duplicate"
+				>
+					<AppIcon
+						name="content_copy"
+						:size="20"
+					/>
+					{{ t.duplicateSubtask }}
+				</button>
 				<button
 					class="menu-item"
 					type="button"
