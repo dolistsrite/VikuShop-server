@@ -1,5 +1,5 @@
 // TaskSpan of app/lib/features/tasks/presentation/task_summary.dart, as the
-// fork shows it in rows: "14.12.26–20.12.26", "ab Morgen", "bis 04.01.27".
+// fork shows it in rows: "14.12.26–20.12.26", "ab morgen", "bis 04.01.27".
 import {t} from '../i18n'
 import {readDate} from '../api/tasks'
 import type {Task} from '../api/types'

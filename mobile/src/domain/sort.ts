@@ -75,23 +75,12 @@ const manually: Compare = (a, b) => {
 	return x - y || a.id - b.id
 }
 
-// Subtasks sorted like the entries, open before done; favorites do not move
-// up here. Sorted manually they stay as their parent lists them.
-function sortBelow(children: Article[], key: Compare): Article[] {
-	return children
-		.map((child) => ({...child, children: sortBelow(child.children, key)}))
-		.sort(({task: a}, {task: b}) => Number(a.done) - Number(b.done) || key(a, b) || manually(a, b))
-}
-
-// The entries in the list's order, with their subtasks.
+// The entries in the list's order. Their subtasks stay as the parent lists
+// them, as the app's list has it (buildTaskTree).
 export function sortArticles(articles: Article[], sort: ListSort, favoritesFirst: boolean): Article[] {
 	// What an older or newer version stored may be unknown here.
-	const chosen = LIST_SORTS.includes(sort) ? sort : 'manual'
-	const key = keys[chosen]
-	const entries = chosen === 'manual'
-		? [...articles]
-		: articles.map((article) => ({...article, children: sortBelow(article.children, key)}))
-	return entries.sort(({task: a}, {task: b}) => {
+	const key = keys[LIST_SORTS.includes(sort) ? sort : 'manual']
+	return [...articles].sort(({task: a}, {task: b}) => {
 		if (favoritesFirst && a.is_favorite !== b.is_favorite) return a.is_favorite ? -1 : 1
 		return key(a, b) || manually(a, b)
 	})

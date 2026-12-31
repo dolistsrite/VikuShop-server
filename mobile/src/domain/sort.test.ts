@@ -91,12 +91,10 @@ describe('sortArticles', () => {
 	])
 	const tree = (a: Article): unknown[] => a.children.map((c) => c.children.length ? [c.task.id, tree(c)] : c.task.id)
 
-	it('sorts subtasks the same way, open before done, at every depth', () => {
-		expect(tree(sortArticles([subtasks()], 'titleAsc', false)[0]!)).toEqual([4, [3, [6, 5]], 2])
-	})
-
-	it('leaves subtasks as their parent lists them when sorted manually', () => {
-		expect(tree(sortArticles([subtasks()], 'manual', true)[0]!)).toEqual([2, [3, [5, 6]], 4])
+	// buildTaskTree of the app: subtasks as their parent lists them. Sorting
+	// them is for the search alone.
+	it.each(LIST_SORTS)('keeps the subtasks in their parent\'s order: %s', (sort) => {
+		expect(tree(sortArticles([subtasks()], sort, true)[0]!)).toEqual([2, [3, [5, 6]], 4])
 	})
 
 	it('does not change its argument', () => {
