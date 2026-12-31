@@ -13,6 +13,8 @@ export default defineConfig({
 	},
 	test: {
 		environment: 'happy-dom',
+		// The style test reads the sheet's text.
+		css: {include: [/base\.css/]},
 		maxWorkers: 2,
 	},
 })
