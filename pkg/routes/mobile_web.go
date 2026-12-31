@@ -53,6 +53,10 @@ func mobileWeb(files fs.FS, redirect bool) echo.MiddlewareFunc {
 	return func(next echo.HandlerFunc) echo.HandlerFunc {
 		return func(c *echo.Context) error {
 			p := c.Request().URL.Path
+			// Only reads are ours; anything else goes on as before.
+			if m := c.Request().Method; m != http.MethodGet && m != http.MethodHead {
+				return next(c)
+			}
 
 			if p == strings.TrimSuffix(mobileWebPrefix, "/") {
 				return c.Redirect(http.StatusFound, mobileWebPrefix)

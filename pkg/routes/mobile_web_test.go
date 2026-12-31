@@ -145,6 +145,21 @@ func TestMobileWebServesFiles(t *testing.T) {
 		assert.Equal(t, testMobileIndex, rec.Body.String())
 	})
 
+	t.Run("other methods fall through", func(t *testing.T) {
+		classic := newMobileWebTestEcho()
+		for _, method := range []string{http.MethodPost, http.MethodPut, http.MethodDelete, http.MethodOptions} {
+			for _, url := range []string{"/m", "/m/", "/m/projects/5"} {
+				want := mobileWebRequest(classic, method, url, iPhoneUA, nil)
+				got := mobileWebRequest(e, method, url, iPhoneUA, nil)
+				assert.Equal(t, want.Code, got.Code, method+" "+url)
+				assert.Equal(t, want.Body.String(), got.Body.String(), method+" "+url)
+				assert.Empty(t, got.Header().Get("Location"), method+" "+url)
+			}
+		}
+		rec := mobileWebRequest(e, http.MethodHead, "/m/", iPhoneUA, nil)
+		assert.Equal(t, http.StatusOK, rec.Code)
+	})
+
 	t.Run("placeholder build", func(t *testing.T) {
 		e := newMobileWebTestEcho(mobileWeb(fstest.MapFS{"dist/.gitkeep": {}}, true))
 		for _, url := range []string{"/m/", "/m/projects/5"} {
