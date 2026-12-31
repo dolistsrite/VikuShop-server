@@ -1,5 +1,5 @@
 import {describe, expect, it} from 'vitest'
-import {fold, mergeHits, missingParentIds, placeRows, searchQueries, titleMatches} from './search'
+import {fold, mergeHits, missingParentIds, placeRows, searchQueries, serverTexts, titleMatches} from './search'
 import {linked, task} from './testTask'
 
 const labels = [
@@ -14,16 +14,16 @@ const on = {showDone: true, project: null}
 
 describe('query for a text', () => {
 	it('searches all lists on the server, open ones only', () => {
-		expect(searchQueries({text: 'käse'}, [], off)).toEqual([{q: 'käse', filter: 'done = false'}])
+		expect(searchQueries({text: 'brot'}, [], off)).toEqual([{q: 'brot', filter: 'done = false'}])
 	})
 
 	it('takes done ones with the switch on', () => {
-		expect(searchQueries({text: 'käse'}, [], on)).toEqual([{q: 'käse'}])
+		expect(searchQueries({text: 'brot'}, [], on)).toEqual([{q: 'brot'}])
 	})
 
 	it('stays in one list when asked to', () => {
-		expect(searchQueries({text: 'käse'}, [], {showDone: false, project: 5}))
-			.toEqual([{q: 'käse', filter: 'done = false && project_id = 5'}])
+		expect(searchQueries({text: 'brot'}, [], {showDone: false, project: 5}))
+			.toEqual([{q: 'brot', filter: 'done = false && project_id = 5'}])
 	})
 
 	it('asks nothing for an empty text', () => {
@@ -63,6 +63,49 @@ describe('query for a label', () => {
 			{filter: 'labels in 5 && project_id = 5'},
 			{filter: 'labels in 3,4 && done = false && project_id = 5'},
 		])
+	})
+})
+
+// The server's search on SQLite: "%text%" with LIKE, which ignores case for
+// a-z only and takes "_" for any one character.
+function sqliteFinds(titles: string[], text: string) {
+	const ascii = (s: string) => s.replace(/[A-Z]/g, (c) => c.toLowerCase())
+	const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+	const queries = serverTexts(text).map((q) => new RegExp(ascii(q).split('_').map(escape).join('.'), 'u'))
+	return titles.filter((title) => queries.some((q) => q.test(ascii(title))) && titleMatches(task(1, {title}), text))
+}
+
+describe('case of umlauts, which the server does not fold', () => {
+	const titles = ['Äpfel', 'Rote äpfel', 'ÄPFEL', 'Apfel', 'Käse', 'KÄSE', 'Öl für Äpfel', 'SÜSSE Sahne', 'Süße Sahne']
+
+	it('finds the same whichever way the text is typed', () => {
+		const all = ['Äpfel', 'Rote äpfel', 'ÄPFEL', 'Öl für Äpfel']
+		expect(sqliteFinds(titles, 'äpfel')).toEqual(all)
+		expect(sqliteFinds(titles, 'Äpfel')).toEqual(all)
+		expect(sqliteFinds(titles, 'ÄPFEL')).toEqual(all)
+		expect(sqliteFinds(titles, 'KÄSE')).toEqual(['Käse', 'KÄSE'])
+		expect(sqliteFinds(titles, 'käse')).toEqual(['Käse', 'KÄSE'])
+		expect(sqliteFinds(titles, 'öl für äpfel')).toEqual(['Öl für Äpfel'])
+	})
+
+	it('finds capitals written for "ß"', () => {
+		expect(sqliteFinds(titles, 'süße')).toEqual(['SÜSSE Sahne', 'Süße Sahne'])
+	})
+
+	it('asks a few times at most, once without umlauts', () => {
+		expect(serverTexts('brot')).toEqual(['brot'])
+		expect(serverTexts('käse')).toHaveLength(2)
+		expect(serverTexts('äpfel')).toHaveLength(2)
+		expect(serverTexts('öl für süße äpfel').length).toBeLessThanOrEqual(4)
+	})
+})
+
+describe('spaces', () => {
+	const titles = ['Gouda · 1× 1,49\u00A0€', 'Gouda 1,49 €', 'Gouda 1,49€']
+
+	it('count the same with and without a break', () => {
+		expect(sqliteFinds(titles, '1,49 €')).toEqual(titles.slice(0, 2))
+		expect(sqliteFinds(titles, '1,49\u00A0€')).toEqual(titles.slice(0, 2))
 	})
 })
 

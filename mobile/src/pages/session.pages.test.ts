@@ -71,10 +71,11 @@ describe('login page', () => {
 describe('account page', () => {
 	const user = {id: 7, username: 'margrit'}
 
-	it('"Klassisches Web" sets the cookie and leaves for /', async () => {
+	it('"Zur Desktop-Ansicht wechseln" sets the cookie and leaves for /', async () => {
 		server({'GET /user': user})
 		const {app} = await open('/account')
 		expect(app.text()).toContain('margrit')
+		expect(app.find('[data-testid=classic]').text()).toBe('Zur Desktop-Ansicht wechseln')
 		const location = {href: '', protocol: 'http:'}
 		vi.stubGlobal('location', location)
 		await app.find('[data-testid=classic]').trigger('click')

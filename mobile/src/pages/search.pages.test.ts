@@ -39,7 +39,9 @@ const routes = () => ({
 	'GET /projects?expand=permissions': page([project]),
 	'GET /labels': page([aldi]),
 	'GET /tasks?q=käse&filter=done = false': answer([1, 2]),
+	'GET /tasks?q=kÄse&filter=done = false': answer([2]),
 	'GET /tasks?q=käse': answer([1, 2, 3, 4]),
+	'GET /tasks?q=kÄse': answer([]),
 	'GET /tasks?filter=labels in 1 && done = false': answer([5]),
 	'PATCH /tasks/3': () => {
 		tasks = tasks.map((t) => t.id === 3 ? {...t, done: false} : t)
@@ -129,6 +131,15 @@ describe('search page', () => {
 		expect(app.findAll('[data-testid=task-row]')[2].classes()).toContain('done')
 	})
 
+	it('asks for both cases of an umlaut and shows each hit once', async () => {
+		const calls = server(routes())
+		const {app} = await open('/search')
+		await search(app, 'käse')
+		expect(calls.filter((c) => c.url.includes('/tasks'))).toHaveLength(2)
+		expect(app.find('.search-count').text()).toBe('2')
+		expect(titles(app)).toHaveLength(2)
+	})
+
 	it('searches labels for "*"', async () => {
 		server(routes())
 		const {app} = await open('/search')
@@ -149,7 +160,7 @@ describe('search page', () => {
 	})
 
 	it('stays in the list it was opened from', async () => {
-		server({...routes(), 'GET /tasks?q=käse&filter=done = false && project_id = 5': answer([1])})
+		server({...routes(), 'GET /tasks?q=käse&filter=done = false && project_id = 5': answer([1]), 'GET /tasks?q=kÄse&filter=done = false && project_id = 5': answer([])})
 		const {app} = await open('/search?project=5')
 		await search(app, 'käse')
 		expect(titles(app)).toEqual(['Sandwich Käse'])
@@ -165,7 +176,7 @@ describe('search page', () => {
 		await vi.advanceTimersByTimeAsync(300)
 		vi.useRealTimers()
 		await flushPromises()
-		expect(calls.filter((c) => c.url.includes('/tasks'))).toHaveLength(1)
+		expect(calls.filter((c) => c.url.includes('/tasks'))).toHaveLength(2)
 		expect(titles(app)).toHaveLength(2)
 	})
 
