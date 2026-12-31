@@ -1,9 +1,10 @@
 import {flushPromises} from '@vue/test-utils'
 import {afterEach, beforeEach, describe, expect, it, vi} from 'vitest'
-import {json} from '../api/testServer'
+import {json, jwt} from '../api/testServer'
 import type {Task} from '../api/types'
 import {sundayAfter} from '../domain/dates'
 import {linked, task} from '../domain/testTask'
+import {useUser} from '../stores/user'
 import {open, page, server, writes} from '../testApp'
 
 const project = {
@@ -407,5 +408,100 @@ describe('new', () => {
 		expect(saveButton(app).textContent!.trim()).toBe('Hinzufügen')
 		await save(app)
 		expect(writes(calls)).toEqual([['POST /projects/5/tasks', {title: 'Milch 3,5 %'}]])
+	})
+})
+
+// assignee_prefill_test.dart of the app (#548).
+describe('the creator is assigned to what is new', () => {
+	const me = {id: 7, username: 'margrit', name: 'Margrit'}
+	const max = {id: 8, username: 'max'}
+	const withMe = () => ({
+		...routes(),
+		'GET /user': {...me, settings: {}},
+		'GET /projects/5/users/search': {items: [me, max]},
+		'POST /tasks/20/assignees': {},
+		'DELETE /tasks/2/assignees/8': () => new Response(null, {status: 204}),
+	})
+	const assigned = (app: App) => app.find('[data-field=assignees] .tile-value').text()
+	const people = (calls: ReturnType<typeof server>) => writes(calls).filter(([call]) => String(call).includes('/assignees'))
+	async function toggle(app: App, router: Awaited<ReturnType<typeof open>>['router'], ids: number[]) {
+		const form = router.currentRoute.value.fullPath
+		await app.find('[data-field=assignees]').trigger('click')
+		await flushPromises()
+		for (const id of ids) await app.find(`input[value="${id}"]`).trigger('change')
+		await router.push(form)
+		await flushPromises()
+	}
+
+	it.each([['task', '/tasks/new?project=5'], ['subtask', '/tasks/new?parent=1']])('a new %s', async (_, path) => {
+		const calls = server(withMe())
+		const {app, router} = await open(path)
+		expect(assigned(app)).toBe('Margrit')
+		await set(app, 'product', 'Milch')
+		await save(app)
+		expect(people(calls)).toEqual([['POST /tasks/20/assignees', {user_id: 7}]])
+		expect(router.currentRoute.value.path).toBe('/')
+	})
+
+	it('is left without asking while nothing else was touched', async () => {
+		server(withMe())
+		const {app, router} = await open('/tasks/new?project=5')
+		await router.push('/')
+		await flushPromises()
+		expect(app.find('[role=alertdialog]').exists()).toBe(false)
+		expect(router.currentRoute.value.path).toBe('/')
+	})
+
+	it('can be taken off, and stays off', async () => {
+		const calls = server(withMe())
+		const {app, router} = await open('/tasks/new?project=5')
+		await set(app, 'product', 'Milch')
+		await toggle(app, router, [7])
+		expect(assigned(app)).toBe('–')
+		await save(app)
+		expect(writes(calls).map(([call]) => call)).toEqual(['POST /projects/5/tasks'])
+	})
+
+	it('can be changed', async () => {
+		const calls = server(withMe())
+		const {app, router} = await open('/tasks/new?project=5')
+		await set(app, 'product', 'Milch')
+		await toggle(app, router, [7, 8])
+		await save(app)
+		expect(people(calls)).toEqual([['POST /tasks/20/assignees', {user_id: 8}]])
+	})
+
+	it('is nobody when the user cannot be read, and the form is there', async () => {
+		const calls = server({...withMe(), 'GET /user': () => json(500, {})})
+		const {app} = await open('/tasks/new?project=5')
+		expect(assigned(app)).toBe('–')
+		await set(app, 'product', 'Milch')
+		await save(app)
+		expect(people(calls)).toEqual([])
+	})
+
+	it('is not a link share guest', async () => {
+		localStorage.setItem('token', jwt(7, 1, 2))
+		server(withMe())
+		const {app} = await open('/tasks/new?project=5', false)
+		expect(assigned(app)).toBe('–')
+	})
+
+	it('is the one signed in now, not one read before', async () => {
+		server(withMe())
+		const {app, router} = await open('/')
+		useUser().user = {id: 99, username: 'vorher'}
+		await router.push('/tasks/new?project=5')
+		await flushPromises()
+		expect(assigned(app)).toBe('Margrit')
+	})
+
+	it.each([['task', '/tasks/1'], ['subtask', '/tasks/2']])('leaves the assignees of an edited %s alone', async (_, path) => {
+		const calls = server({...withMe(), 'PATCH /tasks/1': () => json(200, get(1))})
+		const {app} = await open(path)
+		expect(assigned(app)).toBe('–')
+		await set(app, 'priority', '2')
+		await save(app)
+		expect(people(calls)).toEqual([])
 	})
 })

@@ -5,11 +5,13 @@ import {getProject} from '../api/projects'
 import {addAssignee, addSubtask, createTask, getTask, patchTask, removeAssignee} from '../api/tasks'
 import {ApiError} from '../api/http'
 import {addLabel, removeLabel} from '../api/labels'
-import type {Project, Task} from '../api/types'
+import {getToken, tokenIdentity} from '../api/token'
+import type {Project, Task, User} from '../api/types'
 import {plainDescription} from '../domain/description'
 import {added, changedFields, type Form, formOf, isDirty, offersShown, sundayDay, titleOf} from '../domain/form'
 import {titleWithoutLeadingCount} from '../domain/offerTitle'
 import {useProjects} from './projects'
+import {useUser} from './user'
 
 export interface Draft {
 	// The form's address.
@@ -40,6 +42,18 @@ async function ensure(write: Promise<unknown>) {
 	}
 }
 
+// #548, as the app: whom a new task is assigned to until the user says
+// otherwise: the signed-in user. Nobody for a link share, whose token is of
+// type 2, or when the user cannot be read.
+async function creator(): Promise<User[]> {
+	const identity = tokenIdentity(getToken())
+	if (!identity?.startsWith('1:')) return []
+	const users = useUser()
+	// What was read before may be of an account since left.
+	const user = users.user && `1:${users.user.id}` === identity ? users.user : await users.load().catch(() => null)
+	return user ? [{id: user.id, username: user.username, name: user.name}] : []
+}
+
 export const useDraft = defineStore('draft', () => {
 	const draft = ref<Draft | null>(null)
 	const projects = useProjects()
@@ -63,10 +77,13 @@ export const useDraft = defineStore('draft', () => {
 		const projectId = original?.project_id ?? parent?.project_id ?? from.project!
 		await projects.loadProjects()
 		const project = projects.projects!.find((p) => p.id === projectId) ?? await getProject(projectId)
+		// Part of what the form starts with: leaving it untouched asks nothing.
+		const assignees = original ? null : await creator()
 		if (turn !== loading) return
 		const offers = offersShown(original, !!parent)
 		const prefill = !original && parent ? titleWithoutLeadingCount(parent.title) : ''
 		const base = formOf(original, offers, prefill)
+		if (assignees) base.assignees = assignees
 		draft.value = {
 			key,
 			original,
