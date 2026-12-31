@@ -12,9 +12,29 @@ export interface SearchOptions {
 	project: number | null
 }
 
-// Lower case and without accents: "Überall" reads "uberall".
+// Lower case, without accents and with plain spaces: "Überall" reads "uberall".
 export const fold = (text: string) =>
-	text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ß', 'ss')
+	text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ß', 'ss').replaceAll('\u00A0', ' ')
+
+// What to ask the server for, to find a text as the app does. SQLite ignores
+// case only for a-z, so the umlauts are asked for all small, all capital and
+// capital at the start of words, and "ß" also as the "SS" of a title in
+// capitals. That is one request for a text without them, two for most words
+// and four at most. Other mixtures of the two cases ("Ölüberschuss" typed for
+// "ÖLüberschuss") are not found.
+//
+// Offer titles join numbers and units with a no-break space, so every space
+// is asked for as "_", any one character. titleMatches() narrows the hits.
+export function serverTexts(text: string): string[] {
+	const small = text.normalize('NFC').replace(/[ \u00A0]/g, '_')
+		.replace(/[ÄÖÜ]/g, (c) => c.toLowerCase()).replaceAll('ẞ', 'ß')
+	const capital = (c: string) => c.toUpperCase()
+	const all = small.replace(/[äöü]/g, capital)
+	const atStart = small.replace(/(?<!\p{L})[äöü]/gu, capital)
+	const texts = [small, all, atStart]
+	if (small.includes('ß')) texts.push(all.replaceAll('ß', 'ss'))
+	return [...new Set(texts)]
+}
 
 // The labels whose open entries a search for another label shows too.
 const special = [['default'], ['uberall', 'ueberall', 'everywhere']]
@@ -29,7 +49,10 @@ export function searchQueries(
 		return all.length ? {filter: all.join(' && ')} : {}
 	}
 	const open = 'done = false'
-	if ('text' in query) return query.text ? [{q: query.text, ...where(!showDone && open)}] : []
+	if ('text' in query) {
+		if (!query.text) return []
+		return serverTexts(query.text).map((q) => ({q, ...where(!showDone && open)}))
+	}
 
 	const wanted = fold(query.label)
 	const hits = labels.filter((l) => fold(l.title).includes(wanted))
