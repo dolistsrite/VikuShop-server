@@ -56,7 +56,7 @@ FROM scratch
 
 LABEL org.opencontainers.image.url='https://github.com/dolistsrite/VikuShop-server'
 LABEL org.opencontainers.image.documentation='https://vikunja.io/docs'
-LABEL org.opencontainers.image.source='https://code.vikunja.io/vikunja'
+LABEL org.opencontainers.image.source='https://github.com/dolistsrite/VikuShop-server'
 LABEL org.opencontainers.image.licenses='AGPLv3'
 
 WORKDIR /app/vikunja
