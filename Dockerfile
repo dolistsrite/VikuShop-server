@@ -58,7 +58,6 @@ LABEL org.opencontainers.image.url='https://github.com/dolistsrite/VikuShop-serv
 LABEL org.opencontainers.image.documentation='https://vikunja.io/docs'
 LABEL org.opencontainers.image.source='https://code.vikunja.io/vikunja'
 LABEL org.opencontainers.image.licenses='AGPLv3'
-LABEL org.opencontainers.image.title='Vikunja'
 
 WORKDIR /app/vikunja
 ENTRYPOINT [ "/app/vikunja/vikunja" ]
