@@ -1,0 +1,10 @@
+{
+	"misc": {
+		"poweredBy": "Based on Vikunja"
+	},
+	"user": {
+		"auth": {
+			"emailPlaceholder": "E-mail address"
+		}
+	}
+}

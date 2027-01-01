@@ -2,6 +2,9 @@ import type { PluralizationRule } from 'vue-i18n'
 import { createI18n } from 'vue-i18n'
 import langEN from './lang/en.json'
 
+import { brandMessages } from '@/branding'
+import { forkMessages } from '@/i18n/fork'
+
 import { loadDayJsLocale } from '@/i18n/useDayjsLanguageSync.ts'
 import dayjs from 'dayjs'
 import localizedFormat from 'dayjs/plugin/localizedFormat'
@@ -82,9 +85,18 @@ export const i18n = createI18n({
 		},
 	},
 	messages: {
-		[DEFAULT_LANGUAGE]: langEN,
+		[DEFAULT_LANGUAGE]: brandMessages(langEN),
 	} as Record<SupportedLocale, typeof langEN>,
 })
+
+function mergeForkMessages(lang: SupportedLocale) {
+	const messages = forkMessages(lang)
+	if (messages) {
+		i18n.global.mergeLocaleMessage(lang, messages)
+	}
+}
+
+mergeForkMessages(DEFAULT_LANGUAGE)
 
 export async function setLanguage(lang: SupportedLocale): Promise<SupportedLocale | undefined> {
 	if (!lang) {
@@ -100,7 +112,8 @@ export async function setLanguage(lang: SupportedLocale): Promise<SupportedLocal
 	if (!i18n.global.availableLocales.includes(lang)) {
 		try {
 			const messages = await import(`./lang/${lang}.json`)
-			i18n.global.setLocaleMessage(lang, messages.default)
+			i18n.global.setLocaleMessage(lang, brandMessages(messages.default))
+			mergeForkMessages(lang)
 		} catch (e) {
 			console.error(`Failed to load language ${lang}:`, e)
 			return setLanguage(getBrowserLanguage())

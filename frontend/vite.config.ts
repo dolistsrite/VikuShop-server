@@ -17,6 +17,7 @@ import postcssPresetEnv from 'postcss-preset-env'
 import postcssEasingGradients from 'postcss-easing-gradients'
 import tailwindcss from '@tailwindcss/vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
+import brand from '../branding/brand.json' with {type: 'json'}
 
 const pathSrc = fileURLToPath(new URL('./src', import.meta.url)).replaceAll('\\', '/')
 
@@ -111,6 +112,9 @@ function getBuildConfig(env: Record<string, string>) {
 		base: env.VIKUNJA_FRONTEND_BASE,
 		define: {
 			__WORKBOX_VERSION__: JSON.stringify(`v${workboxVersion}`),
+			__BRAND_NAME__: JSON.stringify(brand.name),
+			// shortName is optional in brand.json
+			__BRAND_SHORT_NAME__: JSON.stringify((brand as {name: string, shortName?: string}).shortName || brand.name),
 		},
 		// https://vitest.dev/config/
 		test: {
@@ -154,7 +158,10 @@ function getBuildConfig(env: Record<string, string>) {
 				// Whether to install the full set of APIs, components, etc. provided by Vue I18n.
 				// By default, all of them will be installed.
 				fullInstall: true,
-				include: resolve(dirname(pathSrc), './src/i18n/lang/**'),
+				include: [
+					resolve(dirname(pathSrc), './src/i18n/lang/**'),
+					resolve(dirname(pathSrc), './src/i18n/fork/*.json'),
+				],
 			}),
 			// https://github.com/Applelo/unplugin-inject-preload
 			UnpluginInjectPreload({

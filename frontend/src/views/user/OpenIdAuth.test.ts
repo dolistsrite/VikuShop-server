@@ -3,6 +3,7 @@ import {beforeEach, describe, it, expect, vi} from 'vitest'
 import {mount, flushPromises} from '@vue/test-utils'
 import {createI18n} from 'vue-i18n'
 import OpenIdAuth from './OpenIdAuth.vue'
+import {BRAND_NAME} from '@/branding'
 import en from '@/i18n/lang/en.json'
 
 const {sdk, mockRoute, router, authStore, redirectIfSaved} = vi.hoisted(() => ({
@@ -467,7 +468,7 @@ describe('OpenIdAuth linking', () => {
 		await flushPromises()
 		await submitLink(wrapper, 'secret')
 
-		expect(wrapper.text()).toContain('already linked to another Vikunja account')
+		expect(wrapper.text()).toContain(`already linked to another ${BRAND_NAME} account`)
 		expect(wrapper.find('form').exists()).toBe(false)
 		expect(localStorage.getItem('openidLinking')).toBeNull()
 	})

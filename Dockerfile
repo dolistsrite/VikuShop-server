@@ -11,6 +11,7 @@ COPY frontend/pnpm-lock.yaml frontend/package.json frontend/pnpm-workspace.yaml 
 RUN npm install -g corepack && corepack enable && \
     pnpm install --frozen-lockfile
 COPY frontend/ ./
+COPY branding/brand.json /branding/brand.json
 ARG RELEASE_VERSION=dev
 RUN echo "{\"VERSION\": \"${RELEASE_VERSION/-g/-}\"}" > src/version.json && pnpm run build
 
@@ -24,6 +25,7 @@ COPY mobile/pnpm-lock.yaml mobile/package.json mobile/pnpm-workspace.yaml ./
 RUN npm install -g corepack && corepack enable && \
     pnpm install --frozen-lockfile
 COPY mobile/ ./
+COPY branding/brand.json /branding/brand.json
 RUN pnpm run build
 
 FROM --platform=$BUILDPLATFORM ghcr.io/techknowlogick/xgo:go-1.27.x@sha256:b428ce1a837a8a9ce54ea3c1dc44a30045e8b9e2c63b5758c61b36c257a63cca AS apibuilder
@@ -52,8 +54,7 @@ RUN mkdir -p /tmp && chmod 1777 /tmp
 # The actual image
 FROM scratch
 
-LABEL org.opencontainers.image.authors='maintainers@vikunja.io'
-LABEL org.opencontainers.image.url='https://vikunja.io'
+LABEL org.opencontainers.image.url='https://github.com/dolistsrite/VikuShop-server'
 LABEL org.opencontainers.image.documentation='https://vikunja.io/docs'
 LABEL org.opencontainers.image.source='https://code.vikunja.io/vikunja'
 LABEL org.opencontainers.image.licenses='AGPLv3'
