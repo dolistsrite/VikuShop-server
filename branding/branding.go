@@ -53,7 +53,8 @@ var (
 
 var embedded = mustLoad(brandJSON)
 
-// Load parses and validates a brand file. An empty short name defaults to the name.
+// Load parses and validates a brand file. An empty short name defaults to the
+// name, which only works for names short enough to be a short name.
 func Load(data []byte) (Brand, error) {
 	var b Brand
 	if err := json.Unmarshal(data, &b); err != nil {
@@ -63,6 +64,9 @@ func Load(data []byte) (Brand, error) {
 		return Brand{}, fmt.Errorf("%w %q: must match %s", errInvalidName, b.Name, namePattern)
 	}
 	if b.ShortName == "" {
+		if len(b.Name) > maxShortNameLength {
+			return Brand{}, fmt.Errorf("%w: name %q has more than %d characters, set an explicit shortName", errInvalidShortName, b.Name, maxShortNameLength)
+		}
 		b.ShortName = b.Name
 		return b, nil
 	}

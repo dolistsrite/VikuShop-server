@@ -25,9 +25,14 @@ import (
 )
 
 func TestLoad(t *testing.T) {
-	b, err := Load([]byte(`{"name":"VikuShop"}`))
+	b, err := Load([]byte(`{"name":"Some Shop"}`))
 	require.NoError(t, err)
-	assert.Equal(t, Brand{Name: "VikuShop", ShortName: "VikuShop"}, b)
+	assert.Equal(t, Brand{Name: "Some Shop", ShortName: "Some Shop"}, b)
+	b, err = Load([]byte(`{"name":"A Rather Long Name","shortName":"Long"}`))
+	require.NoError(t, err)
+	assert.Equal(t, Brand{Name: "A Rather Long Name", ShortName: "Long"}, b)
+	_, err = Load([]byte(`{"name":"` + strings.Repeat("a", 13) + `"}`))
+	require.ErrorContains(t, err, "set an explicit shortName")
 	for _, bad := range []string{`{}`, `{"name":""}`, `{"name":"A<B"}`, `{"name":"A:B"}`, `{"name":"A\"B"}`,
 		`{"name":"` + strings.Repeat("a", 21) + `"}`, `{"name":"Ok","shortName":"` + strings.Repeat("a", 13) + `"}`, `not json`} {
 		_, err := Load([]byte(bad))
@@ -54,9 +59,17 @@ func TestReplaceProductName(t *testing.T) {
 		"VikunjaInfos": "VikunjaInfos", "#/definitions/shared.VikunjaInfos": "#/definitions/shared.VikunjaInfos",
 		"MigrationVikunjaFile": "MigrationVikunjaFile", "VIKUNJA_MCP_TOKEN": "VIKUNJA_MCP_TOKEN",
 		"https://community.vikunja.io/": "https://community.vikunja.io/",
+		"myVikunja":                     "myVikunja", "_Vikunja": "_Vikunja", "9Vikunja": "9Vikunja",
+		"Vikunja_x": "Vikunja_x", "Vikunja2": "Vikunja2",
 	} {
 		assert.Equal(t, want, ReplaceProductName(in), in)
 	}
 }
 
-func TestProductToken(t *testing.T) { assert.NotContains(t, ProductToken(), " ") }
+func TestProductToken(t *testing.T) {
+	original := embedded
+	t.Cleanup(func() { embedded = original })
+	embedded = Brand{Name: "My Own Shop", ShortName: "My Shop"}
+
+	assert.Equal(t, "MyOwnShop", ProductToken())
+}
