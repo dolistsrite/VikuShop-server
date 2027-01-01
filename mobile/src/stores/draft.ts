@@ -145,8 +145,8 @@ export const useDraft = defineStore('draft', () => {
 		const prefill = !original && parent ? titleWithoutLeadingCount(parent.title) : ''
 		const base = formOf(shown, offers, prefill)
 		if (assignees) base.assignees = assignees
-		// A new period: the old due date does not come along.
-		if (source) base.due = ''
+		// #554e: a new period: none of the old dates comes along.
+		if (source) base.start = base.due = base.end = ''
 		draft.value = {
 			key,
 			original,
@@ -182,15 +182,15 @@ export const useDraft = defineStore('draft', () => {
 	})
 	const canSave = computed(() => {
 		if (title.value === '') return false
-		const {original, source, form, base} = draft.value!
-		// #554a: a duplicate needs a start of its own.
-		if (source) return form.start !== '' && form.start !== base.start
+		const {original, source, form} = draft.value!
+		// #554e: a duplicate needs a start.
+		if (source) return form.start !== ''
 		return !original || dirty.value
 	})
 
 	// #159/#73 of the app: a start set ends an empty end on the Sunday after
 	// it; removing the start takes back only such an end. In a duplicate
-	// (#554a) every new start sets the end.
+	// (#554e) every new start sets the end.
 	function setStart(start: string) {
 		const d = draft.value!
 		const form = d.form

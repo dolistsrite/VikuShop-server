@@ -64,17 +64,30 @@ async function toggleSubtask(task: Task) {
 	}
 }
 // #554: the form of a new subtask under the same task, filled from this one.
-function duplicate() {
+async function duplicate() {
 	const {parent, original} = draft.value!
-	void router.push({path: '/tasks/new', query: {parent: parent!.id, copy: original!.id}})
+	const duplicateOrigin = !!window.history.state?.back
+	const failure = await router.push({path: '/tasks/new', query: {parent: parent!.id, copy: original!.id}})
+	// Kept with the form's history entry: over the pickers and a reload.
+	if (!failure) window.history.replaceState({...window.history.state, duplicateOrigin}, '')
+}
+// #554f: a saved duplicate leaves the original's page too, for where that was
+// opened from; after an original opened by its address, for the main task.
+function leaveDuplicate(parent: number) {
+	const origin = window.history.state?.duplicateOrigin
+	if (origin === true) router.go(-2)
+	else if (origin === false) void router.replace(`/tasks/${parent}`)
+	else back()
 }
 async function save() {
 	if (busy.value || !store.canSave) return
 	busy.value = true
 	failed.value = ''
 	try {
+		const {source, parent} = draft.value!
 		await store.save()
-		back()
+		if (source) leaveDuplicate(parent!.id)
+		else back()
 	} catch (e) {
 		failed.value = errorText(e, t.saveFailed)
 	} finally {
