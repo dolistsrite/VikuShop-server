@@ -26,6 +26,7 @@ import (
 	"strings"
 	"time"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/log"
@@ -98,7 +99,7 @@ func EnrollTOTP(ctx context.Context, s *xorm.Session, user *User, password strin
 	}
 
 	key, err := totp.Generate(totp.GenerateOpts{
-		Issuer:      "Vikunja",
+		Issuer:      branding.Name(),
 		AccountName: user.Username,
 	})
 	if err != nil {

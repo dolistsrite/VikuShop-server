@@ -25,6 +25,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/log"
 	"code.vikunja.io/api/pkg/models"
@@ -197,7 +198,7 @@ func GetCaldavTodosForTasks(project *models.ProjectWithTasksAndBuckets, projectT
 
 	caldavConfig := &Config{
 		Name:   project.Title,
-		ProdID: "Vikunja Todo App",
+		ProdID: branding.Name() + " Todo App",
 	}
 
 	return ParseTodos(caldavConfig, caldavtodos)

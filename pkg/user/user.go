@@ -26,6 +26,7 @@ import (
 	"strconv"
 	"time"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
@@ -227,7 +228,7 @@ func (u *User) GetName() string {
 func (u *User) GetNameAndFromEmail() string {
 	// Use RFC 5322 compliant address formatting to properly handle special characters like @ in names
 	addr := mail.Address{
-		Name:    u.GetName() + " via Vikunja",
+		Name:    u.GetName() + " via " + branding.Name(),
 		Address: config.MailerFromEmail.GetString(),
 	}
 	return addr.String()

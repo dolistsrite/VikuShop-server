@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/log"
 	"code.vikunja.io/api/pkg/models"
@@ -981,7 +982,7 @@ func TestGetCaldavTodosForTasks(t *testing.T) {
 VERSION:2.0
 X-PUBLISHED-TTL:PT4H
 X-WR-CALNAME:List title
-PRODID:-//Vikunja Todo App//EN
+PRODID:-//` + branding.Name() + ` Todo App//EN
 BEGIN:VTODO
 UID:randomuid
 DTSTAMP:20181201T011205Z
@@ -1036,7 +1037,7 @@ END:VCALENDAR`,
 VERSION:2.0
 X-PUBLISHED-TTL:PT4H
 X-WR-CALNAME:List title
-PRODID:-//Vikunja Todo App//EN
+PRODID:-//` + branding.Name() + ` Todo App//EN
 BEGIN:VTODO
 UID:randomuid
 DTSTAMP:20181201T011205Z
@@ -1134,7 +1135,7 @@ END:VCALENDAR`,
 VERSION:2.0
 X-PUBLISHED-TTL:PT4H
 X-WR-CALNAME:List title
-PRODID:-//Vikunja Todo App//EN
+PRODID:-//` + branding.Name() + ` Todo App//EN
 BEGIN:VTODO
 UID:randomuid_parent
 DTSTAMP:20181201T011205Z
