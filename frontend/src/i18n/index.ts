@@ -1,6 +1,10 @@
 import type { PluralizationRule } from 'vue-i18n'
 import { createI18n } from 'vue-i18n'
+import { shallowRef } from 'vue'
 import langEN from './lang/en.json'
+
+import { brandMessages } from '@/branding'
+import { forkMessages } from '@/i18n/fork'
 
 import { loadDayJsLocale } from '@/i18n/useDayjsLanguageSync.ts'
 import dayjs from 'dayjs'
@@ -82,14 +86,24 @@ export const i18n = createI18n({
 		},
 	},
 	messages: {
-		[DEFAULT_LANGUAGE]: langEN,
+		[DEFAULT_LANGUAGE]: brandMessages(langEN),
 	} as Record<SupportedLocale, typeof langEN>,
 })
+
+function mergeForkMessages(lang: SupportedLocale) {
+	const messages = forkMessages(lang)
+	if (messages) {
+		i18n.global.mergeLocaleMessage(lang, messages)
+	}
+}
+
+mergeForkMessages(DEFAULT_LANGUAGE)
 
 export async function setLanguage(lang: SupportedLocale): Promise<SupportedLocale | undefined> {
 	if (!lang) {
 		throw new Error('language is empty')
 	}
+	lang = allowedLanguage(lang)
 
 	// do not change language to the current one
 	if (i18n.global.locale.value === lang) {
@@ -100,7 +114,8 @@ export async function setLanguage(lang: SupportedLocale): Promise<SupportedLocal
 	if (!i18n.global.availableLocales.includes(lang)) {
 		try {
 			const messages = await import(`./lang/${lang}.json`)
-			i18n.global.setLocaleMessage(lang, messages.default)
+			i18n.global.setLocaleMessage(lang, brandMessages(messages.default))
+			mergeForkMessages(lang)
 		} catch (e) {
 			console.error(`Failed to load language ${lang}:`, e)
 			return setLanguage(getBrowserLanguage())
@@ -122,5 +137,37 @@ export function getBrowserLanguage(): SupportedLocale {
 		return langKey === browserLanguage || langKey.startsWith(browserLanguage + '-')
 	}) as SupportedLocale | undefined
 
-	return language || DEFAULT_LANGUAGE
+	return allowedLanguage(language || DEFAULT_LANGUAGE)
+}
+
+// Fork: service.languages limits the languages users can choose. Empty means all.
+const allowedLanguageCodes = shallowRef<readonly string[]>([])
+
+export function setAllowedLanguages(list: readonly string[]): void {
+	allowedLanguageCodes.value = list
+}
+
+export function allowedLocales(): SupportedLocale[] {
+	const locales = Object.keys(SUPPORTED_LOCALES) as SupportedLocale[]
+	const allowed = allowedLanguageCodes.value
+	if (allowed.length === 0) {
+		return locales
+	}
+	return locales.filter(locale => locale === DEFAULT_LANGUAGE || allowed.includes(locale))
+}
+
+export function allowedLanguage(lang: string): SupportedLocale {
+	// Without a list nothing is changed, unknown codes are handled as upstream does.
+	if (allowedLanguageCodes.value.length === 0) {
+		return lang as SupportedLocale
+	}
+	return allowedLocales().find(locale => locale === lang) ?? DEFAULT_LANGUAGE
+}
+
+export async function applyAllowedLanguages(list: readonly string[]): Promise<void> {
+	setAllowedLanguages(list)
+	const current = i18n.global.locale.value as SupportedLocale
+	if (allowedLanguage(current) !== current) {
+		await setLanguage(current)
+	}
 }

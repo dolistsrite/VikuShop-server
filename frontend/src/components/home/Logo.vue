@@ -6,8 +6,10 @@ import { useConfigStore } from '@/stores/config'
 import { useColorScheme } from '@/composables/useColorScheme'
 
 import LogoFull from '@/assets/logo-full.svg?component'
-import LogoFullPride from '@/assets/logo-full-pride.svg?component'
+// fork: no pride variant, the seasonal switch shows the normal logo
+import LogoFullPride from '@/assets/logo-full.svg?component'
 import {MILLISECONDS_A_HOUR} from '@/constants/date'
+import {BRAND_NAME} from '@/branding'
 
 const now = useNow({
 	scheduler: cb => useIntervalFn(cb, MILLISECONDS_A_HOUR),
@@ -39,13 +41,13 @@ const CustomLogo = computed(() => {
 	<div>
 		<Logo
 			v-if="!CustomLogo"
-			alt="Vikunja"
+			:alt="BRAND_NAME"
 			class="logo"
 		/>
 		<img
 			v-else
 			:src="CustomLogo"
-			alt="Vikunja"
+			:alt="BRAND_NAME"
 			class="logo"
 		>
 	</div>

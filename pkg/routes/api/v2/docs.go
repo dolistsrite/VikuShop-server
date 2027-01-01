@@ -20,6 +20,8 @@ import (
 	_ "embed"
 	"net/http"
 
+	"code.vikunja.io/api/branding"
+
 	"github.com/labstack/echo/v5"
 )
 
@@ -29,9 +31,11 @@ var scalarHTML string
 //go:embed scalar/scalar.standalone.js
 var scalarJS []byte
 
+var brandedScalarHTML = branding.ReplaceProductName(scalarHTML)
+
 // ScalarUI serves the Scalar API reference HTML; assets ship locally to avoid a CDN dependency.
 func ScalarUI(c *echo.Context) error {
-	return c.HTML(http.StatusOK, scalarHTML)
+	return c.HTML(http.StatusOK, brandedScalarHTML)
 }
 
 // ScalarJS serves the embedded Scalar standalone JS bundle.

@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/health"
 	"code.vikunja.io/api/pkg/initialize"
 
@@ -32,7 +33,7 @@ func init() {
 
 var healthcheckCmd = &cobra.Command{
 	Use:   "healthcheck",
-	Short: "Preform a healthcheck on the Vikunja api server",
+	Short: "Preform a healthcheck on the " + branding.Name() + " api server",
 	PreRun: func(_ *cobra.Command, _ []string) {
 		initialize.FullInitWithoutAsync()
 	},

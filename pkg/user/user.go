@@ -26,9 +26,11 @@ import (
 	"strconv"
 	"time"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
+	"code.vikunja.io/api/pkg/i18n"
 	"code.vikunja.io/api/pkg/log"
 	"code.vikunja.io/api/pkg/modules/keyvalue"
 	"code.vikunja.io/api/pkg/notifications"
@@ -227,7 +229,7 @@ func (u *User) GetName() string {
 func (u *User) GetNameAndFromEmail() string {
 	// Use RFC 5322 compliant address formatting to properly handle special characters like @ in names
 	addr := mail.Address{
-		Name:    u.GetName() + " via Vikunja",
+		Name:    u.GetName() + " via " + branding.Name(),
 		Address: config.MailerFromEmail.GetString(),
 	}
 	return addr.String()
@@ -836,6 +838,9 @@ func UpdateUser(s *xorm.Session, user *User, forceOverride bool) (updatedUser *U
 	if err != nil {
 		return nil, &ErrInvalidTimezone{Name: user.Timezone, LoadError: err}
 	}
+
+	// Normalize instead of rejecting: clients send the stored language back on every save.
+	user.Language = i18n.EffectiveLanguage(user.Language)
 
 	updateCols, err := userUpdateColumns(s, user, theUser, forceOverride)
 	if err != nil {

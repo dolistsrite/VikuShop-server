@@ -20,6 +20,7 @@ import (
 	"slices"
 
 	"code.vikunja.io/api/pkg/config"
+	"code.vikunja.io/api/pkg/i18n"
 	"code.vikunja.io/api/pkg/license"
 	"code.vikunja.io/api/pkg/log"
 	"code.vikunja.io/api/pkg/modules/auth/openid"
@@ -71,6 +72,8 @@ type VikunjaInfos struct {
 	WritersCanEditCommentsEnabled bool `json:"writers_can_edit_comments_enabled" doc:"Whether users with write access to a task may edit and delete the comments of others on it. Link shares may not."`
 	// TaskDuplicateOptions reports that duplicating a task accepts options.
 	TaskDuplicateOptions bool `json:"task_duplicate_options" doc:"Whether duplicating a task accepts options like target_project_id."`
+
+	AllowedLanguages []string `json:"allowed_languages" swaggerignore:"true" doc:"Language codes users may choose from. Empty means all languages are allowed. Always contains en when restricted."`
 }
 
 // AuthInfo describes the authentication methods enabled on this instance.
@@ -200,6 +203,9 @@ func BuildInfo() VikunjaInfos {
 	info.RealtimeProjectEventsEnabled = config.ServiceRealtimeProjectEvents.GetBool()
 	info.LeaveSharedProjectsEnabled = config.ServiceAllowLeavingSharedProjects.GetBool()
 	info.WritersCanEditCommentsEnabled = config.ServiceWritersCanEditComments.GetBool()
+	if info.AllowedLanguages = i18n.AllowedLanguages(); info.AllowedLanguages == nil {
+		info.AllowedLanguages = []string{}
+	}
 
 	providers, err := openid.GetAllProviders()
 	if err != nil {

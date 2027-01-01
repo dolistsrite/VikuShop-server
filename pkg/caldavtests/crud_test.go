@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/models"
 
@@ -123,7 +124,7 @@ func TestGETAndHEADTask(t *testing.T) {
 VERSION:2.0
 X-PUBLISHED-TTL:PT4H
 X-WR-CALNAME:
-PRODID:-//Vikunja Todo App//EN
+PRODID:-//`+branding.Name()+` Todo App//EN
 BEGIN:VTODO
 UID:uid-caldav-test
 DTSTAMP:20181201T011204Z
@@ -170,7 +171,7 @@ func TestGETCollection(t *testing.T) {
 	assert.Equal(t, "text/calendar", rec.Header().Get("Content-Type"))
 	assertLastModified(t, rec)
 	assert.Equal(t, len(project36TaskTitles), strings.Count(rec.Body.String(), "BEGIN:VTODO"))
-	assert.Contains(t, rec.Body.String(), "PRODID:-//Vikunja Todo App//EN\n")
+	assert.Contains(t, rec.Body.String(), "PRODID:-//"+branding.Name()+" Todo App//EN\n")
 	assert.Contains(t, rec.Body.String(), "X-WR-CALNAME:Project 36 for Caldav tests\n")
 	assert.Regexp(t, `^"36-\d+"$`, rec.Header().Get("ETag"))
 

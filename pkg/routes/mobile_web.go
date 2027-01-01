@@ -24,6 +24,8 @@ import (
 	"regexp"
 	"strings"
 
+	"code.vikunja.io/api/branding"
+
 	"github.com/labstack/echo/v5"
 )
 
@@ -114,7 +116,7 @@ func serveMobileFile(c *echo.Context, assetFs http.FileSystem, p string) error {
 	// cache them: it does not match mime types carrying a charset.
 	if strings.HasPrefix(name, path.Join(rootPath, "assets")+"/") {
 		h := c.Response().Header()
-		h.Set("Server", "Vikunja")
+		h.Set("Server", branding.Name())
 		h.Set("Vary", "Accept-Encoding")
 		h.Set("Etag", etag)
 		h.Set("Cache-Control", cacheControlMax)

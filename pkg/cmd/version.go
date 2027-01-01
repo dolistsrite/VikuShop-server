@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"runtime"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/version"
 	"github.com/spf13/cobra"
 )
@@ -30,9 +31,9 @@ func init() {
 
 var versionCmd = &cobra.Command{
 	Use:   "version",
-	Short: "Print the version number of Vikunja",
+	Short: "Print the version number of " + branding.Name(),
 	Run: func(_ *cobra.Command, _ []string) {
-		fmt.Printf("Vikunja api version %s\n", version.Version)
+		fmt.Printf(branding.Name()+" api version %s\n", version.Version)
 		fmt.Printf("Built with %s\n", runtime.Version())
 	},
 }

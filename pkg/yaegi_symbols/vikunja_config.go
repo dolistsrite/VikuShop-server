@@ -197,6 +197,7 @@ func init() {
 		"ServiceJWTTTL":                              reflect.ValueOf(config.ServiceJWTTTL),
 		"ServiceJWTTTLLong":                          reflect.ValueOf(config.ServiceJWTTTLLong),
 		"ServiceJWTTTLShort":                         reflect.ValueOf(config.ServiceJWTTTLShort),
+		"ServiceLanguages":                           reflect.ValueOf(config.ServiceLanguages),
 		"ServiceMaxAvatarSize":                       reflect.ValueOf(config.ServiceMaxAvatarSize),
 		"ServiceMaxItemsPerPage":                     reflect.ValueOf(config.ServiceMaxItemsPerPage),
 		"ServiceMaxSubtaskDepth":                     reflect.ValueOf(config.ServiceMaxSubtaskDepth),

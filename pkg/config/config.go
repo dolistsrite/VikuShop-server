@@ -59,6 +59,7 @@ const (
 	ServiceMaxItemsPerPage                Key = `service.maxitemsperpage`
 	ServiceMaxSubtaskDepth                Key = `service.maxsubtaskdepth`
 	ServiceRealtimeProjectEvents          Key = `service.realtimeprojectevents`
+	ServiceLanguages                      Key = `service.languages`
 	ServiceDemoMode                       Key = `service.demomode`
 	ServiceMotd                           Key = `service.motd`
 	ServiceEnableLinkSharing              Key = `service.enablelinksharing`
@@ -407,6 +408,7 @@ func initDefaultConfig() {
 	ServiceMaxItemsPerPage.setDefault(50)
 	ServiceMaxSubtaskDepth.setDefault(0)
 	ServiceRealtimeProjectEvents.setDefault(false)
+	ServiceLanguages.setDefault("")
 	ServiceMotd.setDefault("")
 	ServiceEnableLinkSharing.setDefault(true)
 	ServiceAutoDoneParentTask.setDefault(false)

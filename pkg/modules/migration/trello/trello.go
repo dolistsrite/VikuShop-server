@@ -25,6 +25,7 @@ import (
 	"net/url"
 	"strings"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/files"
 	"code.vikunja.io/api/pkg/log"
@@ -120,7 +121,7 @@ func (m *Migration) AuthURL(state string) string {
 		"&scope=read" +
 		"&callback_method=fragment" +
 		"&response_type=token" +
-		"&name=Vikunja%20Migration" +
+		"&name=" + url.PathEscape(branding.Name()+" Migration") +
 		"&key=" + config.MigrationTrelloKey.GetString() +
 		"&return_url=" + url.QueryEscape(returnURL+sep+"state="+url.QueryEscape(state))
 }

@@ -4277,6 +4277,10 @@ export type VikunjaInfos = {
      */
     allow_icon_changes?: boolean;
     /**
+     * Language codes users may choose from. Empty means all languages are allowed. Always contains en when restricted.
+     */
+    allowed_languages?: Array<string> | null;
+    /**
      * The authentication methods enabled on this instance.
      */
     auth?: AuthInfo;
@@ -6276,6 +6280,10 @@ export type VikunjaInfosWritable = {
      * Whether users may change project icons.
      */
     allow_icon_changes?: boolean;
+    /**
+     * Language codes users may choose from. Empty means all languages are allowed. Always contains en when restricted.
+     */
+    allowed_languages?: Array<string> | null;
     /**
      * The authentication methods enabled on this instance.
      */

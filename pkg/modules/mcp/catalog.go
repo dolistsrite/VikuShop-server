@@ -24,6 +24,8 @@ import (
 	"slices"
 	"strings"
 
+	"code.vikunja.io/api/branding"
+
 	"github.com/google/jsonschema-go/jsonschema"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
@@ -84,7 +86,7 @@ func (m *Module) installCatalogTools(srv *mcp.Server, catalog []*tool, direct ma
 	}
 	srv.AddTool(&mcp.Tool{
 		Name:        toolFindAction,
-		Description: "Discover additional Vikunja actions for: " + strings.Join(areas, ", ") + ". Returns only actions your token authorizes; pass action or resource (an area or action-name prefix) for full input schemas. Call with no arguments to list all action names. Invoke them with do_action.",
+		Description: "Discover additional " + branding.Name() + " actions for: " + strings.Join(areas, ", ") + ". Returns only actions your token authorizes; pass action or resource (an area or action-name prefix) for full input schemas. Call with no arguments to list all action names. Invoke them with do_action.",
 		InputSchema: findActionSpec.schema,
 	}, findActionHandler(catalog, direct))
 	srv.AddTool(&mcp.Tool{

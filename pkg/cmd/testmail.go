@@ -17,8 +17,10 @@
 package cmd
 
 import (
+	netmail "net/mail"
 	"strings"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/initialize"
 	"code.vikunja.io/api/pkg/log"
@@ -44,11 +46,11 @@ var testmailCmd = &cobra.Command{
 	Run: func(_ *cobra.Command, args []string) {
 		log.Info("Sending testmail...")
 		message := notifications.NewMail().
-			From("Vikunja <"+config.MailerFromEmail.GetString()+">").
+			From((&netmail.Address{Name: branding.Name(), Address: config.MailerFromEmail.GetString()}).String()).
 			To(args[0]).
-			Subject("Test from Vikunja").
+			Subject("Test from "+branding.Name()).
 			Line("This is a test mail!").
-			Line("If you received this, Vikunja is correctly set up to send emails.").
+			Line("If you received this, "+branding.Name()+" is correctly set up to send emails.").
 			Action("Go to your instance", config.ServicePublicURL.GetString())
 
 		opts, err := notifications.RenderMail(message, "en")

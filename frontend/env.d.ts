@@ -2,6 +2,10 @@
 /// <reference types="vite-svg-loader" />
 /// <reference types="@histoire/plugin-vue/components" />
 
+// Defined in vite.config.ts from branding/brand.json
+declare const __BRAND_NAME__: string
+declare const __BRAND_SHORT_NAME__: string
+
 interface ImportMetaEnv {
 	readonly VIKUNJA_API_URL?: string
 	readonly VIKUNJA_HTTP_PORT?: number

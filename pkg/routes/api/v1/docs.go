@@ -23,6 +23,7 @@ import (
 	"net/http"
 	"strings"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/log"
 	_ "code.vikunja.io/api/pkg/swagger" // To make sure the swag files are properly registered
@@ -34,7 +35,7 @@ import (
 //go:embed redoc/redoc.html
 var redocHTML string
 
-var redocUITemplate = template.Must(template.New("redoc").Parse(redocHTML))
+var redocUITemplate = template.Must(template.New("redoc").Parse(branding.ReplaceProductName(redocHTML)))
 
 //go:embed redoc/redoc.standalone.js
 var redocJS []byte
@@ -47,7 +48,7 @@ func DocsJSON(c *echo.Context) error {
 		return echo.NewHTTPError(http.StatusInternalServerError, "Internal server error").Wrap(err)
 	}
 
-	return c.Blob(http.StatusOK, echo.MIMEApplicationJSON, []byte(doc))
+	return c.Blob(http.StatusOK, echo.MIMEApplicationJSON, []byte(branding.ReplaceProductName(doc)))
 }
 
 // RedocUI serves everything needed to provide the redoc ui

@@ -1,0 +1,14 @@
+{
+	"misc": {
+		"poweredBy": "Based on Vikunja"
+	},
+	"user": {
+		"auth": {
+			"emailPlaceholder": "E-mail address",
+			"usernamePlaceholder": "Your username"
+		}
+	},
+	"apiConfig": {
+		"urlPlaceholder": "e.g. https://todo.yourdomain.tld"
+	}
+}

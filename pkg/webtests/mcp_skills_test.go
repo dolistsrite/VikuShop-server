@@ -20,6 +20,8 @@ import (
 	"net/http"
 	"testing"
 
+	"code.vikunja.io/api/branding"
+
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -71,7 +73,7 @@ func TestMCP_Skills_AllScopesSeeEverySkill(t *testing.T) {
 	read := c.rpc("resources/read", map[string]any{"uri": "skill://plan-my-day/references/conventions.md"})
 	require.NotContains(t, read, "error", read)
 	contents := read["result"].(map[string]any)["contents"].([]any)
-	assert.Contains(t, contents[0].(map[string]any)["text"], "# Working with Vikunja")
+	assert.Contains(t, contents[0].(map[string]any)["text"], "# Working with "+branding.Name())
 
 	prompt := c.rpc("prompts/get", map[string]any{
 		"name":      "tidy-board",

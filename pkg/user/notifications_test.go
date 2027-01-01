@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/i18n"
 	"code.vikunja.io/api/pkg/notifications"
@@ -97,8 +98,8 @@ func TestIdentityLinkedNotification(t *testing.T) {
 	opts, err := notifications.RenderMail(mail, "en")
 	require.NoError(t, err)
 
-	assert.Equal(t, "Authentik was linked to your Vikunja account", opts.Subject)
-	assert.Contains(t, opts.Message, "Your Authentik account was linked to your Vikunja account on 2026-11-04 10:30 CET.")
+	assert.Equal(t, "Authentik was linked to your "+branding.Name()+" account", opts.Subject)
+	assert.Contains(t, opts.Message, "Your Authentik account was linked to your "+branding.Name()+" account on 2026-11-04 10:30 CET.")
 	assert.Contains(t, opts.Message, "change your password immediately, then unlink it in your account settings")
 	assert.Contains(t, opts.Message, "user/settings/linked-accounts")
 }

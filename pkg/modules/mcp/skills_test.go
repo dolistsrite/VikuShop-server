@@ -22,6 +22,8 @@ import (
 	"slices"
 	"testing"
 
+	"code.vikunja.io/api/branding"
+
 	"github.com/modelcontextprotocol/go-sdk/extensions/skills"
 	sdk "github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/stretchr/testify/assert"
@@ -146,6 +148,6 @@ func TestSkills_PromptFallback(t *testing.T) {
 	text := res.Messages[0].Content.(*sdk.TextContent).Text
 	assert.NotContains(t, text, "name: brain-dump", "frontmatter belongs to the skill entry, not the prompt")
 	assert.Contains(t, text, "# Brain dump")
-	assert.Contains(t, text, "# Working with Vikunja", "references are inlined")
+	assert.Contains(t, text, "# Working with "+branding.Name(), "references are inlined")
 	assert.Contains(t, text, "call the plumber")
 }

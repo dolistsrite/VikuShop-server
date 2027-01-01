@@ -6,14 +6,16 @@ import {canonicalApiBaseUrl} from '@/client/requestContext'
 import {info, type VikunjaInfos, type AuthInfo, type LegalLink} from '@/client/generated'
 import {publicClient} from '@/client/publicClient'
 import {ApiError} from '@/client/problem'
+import {applyAllowedLanguages} from '@/i18n'
 import {captureClientRequestContext, isClientRequestContextCurrent} from '@/client/requestContext'
 
 import type {IProvider} from '@/types/IProvider'
 import type {ProFeature} from '@/constants/proFeatures'
 
 export type ConfigState = Required<Omit<VikunjaInfos,
-	'$schema' | 'auth' | 'legal' | 'available_migrators' | 'enabled_background_providers' | 'enabled_pro_features'
+	'$schema' | 'auth' | 'legal' | 'available_migrators' | 'enabled_background_providers' | 'enabled_pro_features' | 'allowed_languages'
 >> & {
+	allowed_languages: string[]
 	available_migrators: string[]
 	enabled_background_providers: string[]
 	enabled_pro_features: string[]
@@ -111,6 +113,7 @@ function defaultConfig(): ConfigState {
 		realtime_project_events_enabled: false,
 		leave_shared_projects_enabled: false,
 		task_duplicate_options: false,
+		allowed_languages: [],
 	}
 }
 
@@ -129,6 +132,7 @@ export const useConfigStore = defineStore('config', () => {
 			available_migrators: config.available_migrators ?? [],
 			enabled_background_providers: config.enabled_background_providers ?? [],
 			enabled_pro_features: config.enabled_pro_features ?? [],
+			allowed_languages: config.allowed_languages ?? [],
 			legal: {
 				links: legalLinks(config.legal),
 			},
@@ -149,6 +153,7 @@ export const useConfigStore = defineStore('config', () => {
 				},
 			},
 		})
+		applyAllowedLanguages(state.allowed_languages).catch(e => console.error('Failed to apply allowed languages:', e))
 	}
 
 	function isProFeatureEnabled(name: ProFeature): boolean {

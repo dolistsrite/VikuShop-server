@@ -22,6 +22,7 @@ import (
 
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/events"
+	"code.vikunja.io/api/pkg/i18n"
 	"code.vikunja.io/api/pkg/log"
 	"code.vikunja.io/api/pkg/notifications"
 	"golang.org/x/crypto/bcrypt"
@@ -83,6 +84,7 @@ func CreateUser(s *xorm.Session, user *User, options ...CreateUserOptions) (newU
 	if user.Language == "" {
 		user.Language = config.DefaultSettingsLanguage.GetString()
 	}
+	user.Language = i18n.EffectiveLanguage(user.Language)
 
 	// Insert it
 	_, err = s.Insert(user)
@@ -174,6 +176,7 @@ func CreateBotUser(s *xorm.Session, bot *User, owner *User) (*User, error) {
 	if bot.Language == "" {
 		bot.Language = config.DefaultSettingsLanguage.GetString()
 	}
+	bot.Language = i18n.EffectiveLanguage(bot.Language)
 	if bot.OverdueTasksRemindersTime == "" {
 		bot.OverdueTasksRemindersTime = "09:00"
 	}

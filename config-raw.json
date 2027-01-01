@@ -69,6 +69,11 @@
                     "comment": "If enabled, websocket clients can subscribe to project.changed, which only carries the id of a project the user can read (or just lost access to) whenever something in it changed. Sharing, revoking a share and moving a project under another parent only report that project, not the sub-projects which inherit its access. Only clients connected to the same instance are notified."
                 },
                 {
+                    "key": "languages",
+                    "default_value": "",
+                    "comment": "Comma-separated list of language codes users can choose from, for example \"de-DE,en\". Empty (the default) allows all languages. en is always allowed because it is the fallback. Users who have a language set which is not in the list see en."
+                },
+                {
                     "key": "enablecaldav",
                     "default_value": "true",
                     "comment": "Enable the caldav endpoint, see the docs for more details"

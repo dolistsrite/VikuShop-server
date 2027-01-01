@@ -28,6 +28,7 @@ import (
 	"slices"
 	"strings"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/log"
 	"code.vikunja.io/api/pkg/models"
 
@@ -85,7 +86,7 @@ type skill struct {
 var backticked = regexp.MustCompile("`([a-z_]+)`")
 
 func loadSkills() ([]*skill, error) {
-	conventions, err := skillsFS.ReadFile(conventionsFile)
+	conventions, err := readSkillFile(conventionsFile)
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +97,7 @@ func loadSkills() ([]*skill, error) {
 	exposed := ExposedToolNames()
 	var out []*skill
 	for _, file := range dirs {
-		content, err := skillsFS.ReadFile(file)
+		content, err := readSkillFile(file)
 		if err != nil {
 			return nil, err
 		}
@@ -107,6 +108,15 @@ func loadSkills() ([]*skill, error) {
 		out = append(out, s)
 	}
 	return out, nil
+}
+
+// The markdown files stay as upstream wrote them, the name is replaced when loading.
+func readSkillFile(name string) ([]byte, error) {
+	content, err := skillsFS.ReadFile(name)
+	if err != nil {
+		return nil, err
+	}
+	return []byte(branding.ReplaceProductName(string(content))), nil
 }
 
 func newSkill(name string, content, conventions []byte, exposed []string) (*skill, error) {
