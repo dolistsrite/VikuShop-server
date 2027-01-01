@@ -18,6 +18,10 @@ export interface Draft {
 	// The form's address.
 	key: string
 	original: Task | null
+	// #554: the subtask a new one is filled from.
+	source: Task | null
+	// #554: the menu offers a duplicate of this subtask.
+	duplicable: boolean
 	parent: Task | null
 	project: Project
 	offers: boolean
@@ -48,11 +52,20 @@ interface FormAddress {
 	id?: number
 	project?: number
 	parent?: number
+	copy?: number
 }
 
 // A form reached from the task's own form: a subtask of it, listed or new.
 const isBelow = (of: Draft, {id, parent}: FormAddress) => !!of.original &&
 	(parent === of.original.id || !!of.original.related_tasks?.subtask?.some((t) => t.id === id))
+
+// The address of the form a route leads to; none for another page, whose "id"
+// is not a task's.
+function formAddress(to: RouteLocationNormalized): FormAddress {
+	const number = (value: unknown) => typeof value === 'string' ? Number(value) : undefined
+	if (to.name !== 'task' && to.name !== 'new-task') return {}
+	return {id: number(to.params.id), parent: number(to.query.parent)}
+}
 
 async function ensure(write: Promise<unknown>) {
 	try {
@@ -100,7 +113,9 @@ export const useDraft = defineStore('draft', () => {
 	async function load(key: string, from: FormAddress) {
 		if (draft.value?.key === key) return
 		if (above.value?.key === key) return comeBack()
-		above.value = draft.value && isBelow(draft.value, from) ? draft.value : null
+		// The main task's form stays over its subtasks, also from one of them to
+		// the form of another.
+		above.value = [draft.value, above.value].find((d) => d && isBelow(d, from)) ?? null
 		draft.value = null
 		const turn = ++loading
 		const original = from.id ? await getTask(from.id).catch((e) => {
@@ -108,25 +123,39 @@ export const useDraft = defineStore('draft', () => {
 			if (e instanceof ApiError && e.status === 404) projects.forget([from.id!])
 			throw e
 		}) : null
+		// #554: the new subtask is filled from this one.
+		const source = !from.id && from.parent && from.copy ? await getTask(from.copy) : null
 		const stub = original?.related_tasks?.parenttask?.[0] ?? null
 		const parent = from.parent ? await getTask(from.parent) : stub
 		const projectId = original?.project_id ?? parent?.project_id ?? from.project!
 		await projects.loadProjects()
 		const project = projects.projects!.find((p) => p.id === projectId) ?? await getProject(projectId)
+		// #554, as the app's offersSubtaskDuplicate: the subtask's list and its
+		// parent's can be written to. An archived one is not among those listed.
+		const writable = async (id: number) => {
+			const p = projects.projects!.find((p) => p.id === id) ?? await getProject(id).catch(() => null)
+			return !!p && p.max_permission !== 0 && !p.is_archived
+		}
+		const duplicable = !!original && !!parent && await writable(original.project_id) && await writable(parent.project_id)
 		// Part of what the form starts with: leaving it untouched asks nothing.
-		const assignees = original ? null : await creator()
+		const assignees = original || source ? null : await creator()
 		if (turn !== loading) return
-		const offers = offersShown(original, !!parent)
+		const shown = original ?? source
+		const offers = offersShown(shown, !!parent)
 		const prefill = !original && parent ? titleWithoutLeadingCount(parent.title) : ''
-		const base = formOf(original, offers, prefill)
+		const base = formOf(shown, offers, prefill)
 		if (assignees) base.assignees = assignees
+		// A new period: the old due date does not come along.
+		if (source) base.due = ''
 		draft.value = {
 			key,
 			original,
+			source,
+			duplicable,
 			parent,
 			project,
 			offers,
-			formatted: plainDescription(original?.description ?? '') === null,
+			formatted: plainDescription(shown?.description ?? '') === null,
 			base,
 			form: structuredClone(base),
 			autoEnd: false,
@@ -140,26 +169,34 @@ export const useDraft = defineStore('draft', () => {
 	// Whether leaving, for another address or altogether, would lose something.
 	function loses(to?: RouteLocationNormalized) {
 		if (!to) return dirty.value || changed(above.value)
-		const number = (value: unknown) => typeof value === 'string' ? Number(value) : undefined
+		const next = formAddress(to)
 		// Going down to a subtask keeps this form.
-		if (draft.value && isBelow(draft.value, {id: number(to.params.id), parent: number(to.query.parent)})) return false
-		return dirty.value || (to.fullPath !== above.value?.key && changed(above.value))
+		if (draft.value && isBelow(draft.value, next)) return false
+		const keepsAbove = !!above.value && (to.fullPath === above.value.key || isBelow(above.value, next))
+		return dirty.value || (!keepsAbove && changed(above.value))
 	}
 	// What would be written; empty while there is no title.
 	const title = computed(() => {
 		const d = draft.value
-		return d ? titleOf(d.form, d.original, d.offers, !!d.parent) : ''
+		return d ? titleOf(d.form, d.original ?? d.source, d.offers, !!d.parent) : ''
 	})
-	const canSave = computed(() => title.value !== '' && (!draft.value!.original || dirty.value))
+	const canSave = computed(() => {
+		if (title.value === '') return false
+		const {original, source, form, base} = draft.value!
+		// #554a: a duplicate needs a start of its own.
+		if (source) return form.start !== '' && form.start !== base.start
+		return !original || dirty.value
+	})
 
 	// #159/#73 of the app: a start set ends an empty end on the Sunday after
-	// it; removing the start takes back only such an end.
+	// it; removing the start takes back only such an end. In a duplicate
+	// (#554a) every new start sets the end.
 	function setStart(start: string) {
 		const d = draft.value!
 		const form = d.form
 		const before = form.start
 		form.start = start
-		if (start && start !== before && (!form.end || d.autoEnd)) {
+		if (start && start !== before && (!form.end || d.autoEnd || d.source)) {
 			form.end = sundayDay(start)
 			d.autoEnd = true
 		} else if (!start && before && form.end === sundayDay(before)) {
@@ -180,8 +217,14 @@ export const useDraft = defineStore('draft', () => {
 	}
 
 	async function saveNew(d: Draft) {
-		const fields = (since: Form) => changedFields(d.form, since, null, d.offers, !!d.parent)
-		const title = titleOf(d.form, null, d.offers, !!d.parent)
+		const fields = (since: Form) => {
+			const changed = changedFields(d.form, since, null, d.offers, !!d.parent)
+			// A copied description with formatting goes as it is.
+			if (d.formatted && changed.description !== undefined) changed.description = d.form.description
+			return changed
+		}
+		// As on the original's own page: untouched, an older title stays.
+		const title = titleOf(d.form, d.source, d.offers, !!d.parent)
 		let has: Pick<Form, 'labels' | 'assignees'> = {labels: [], assignees: []}
 		if (!d.created) {
 			const form = copyOf(d.form)
