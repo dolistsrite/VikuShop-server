@@ -10,6 +10,8 @@ describe('branded translations', () => {
 		expect(t('ready.loading')).toBe(`${BRAND_NAME} is loading…`)
 		expect(t('misc.poweredBy')).toBe('Based on Vikunja')
 		expect(t('user.auth.emailPlaceholder')).toBe('E-mail address')
+		expect(t('user.auth.usernamePlaceholder')).toBe('Your username')
+		expect(t('apiConfig.urlPlaceholder')).toBe('e.g. https://todo.yourdomain.tld')
 	})
 
 	it('brands a lazily loaded language and applies the fork texts', async () => {
@@ -20,6 +22,8 @@ describe('branded translations', () => {
 		expect(t('error.14009')).toContain('Vikunja')
 		expect(t('misc.poweredBy')).toBe('Basiert auf Vikunja')
 		expect(t('user.auth.emailPlaceholder')).toBe('E-Mail-Adresse')
+		expect(t('user.auth.usernamePlaceholder')).toBe('Dein Anmeldename')
+		expect(t('apiConfig.urlPlaceholder')).toBe('z.B. https://todo.yourdomain.tld')
 	})
 
 	it('uses the German fork texts for Swiss German', async () => {

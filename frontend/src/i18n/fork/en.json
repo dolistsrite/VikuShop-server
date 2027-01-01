@@ -4,7 +4,11 @@
 	},
 	"user": {
 		"auth": {
-			"emailPlaceholder": "E-mail address"
+			"emailPlaceholder": "E-mail address",
+			"usernamePlaceholder": "Your username"
 		}
+	},
+	"apiConfig": {
+		"urlPlaceholder": "e.g. https://todo.yourdomain.tld"
 	}
 }
