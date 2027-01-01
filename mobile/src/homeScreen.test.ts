@@ -25,6 +25,6 @@ describe('home screen', () => {
 
 	it('leaves the name in the page to the build', () => {
 		expect(html.match(/%BRAND_NAME%/g)).toHaveLength(2)
-		expect(html).not.toContain('VikuShop')
+		expect(html).not.toContain(__BRAND_NAME__)
 	})
 })
