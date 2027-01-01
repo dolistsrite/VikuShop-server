@@ -7,6 +7,7 @@ import {projectUsers} from '../api/users'
 import Notice from '../components/Notice.vue'
 import TopBar from '../components/TopBar.vue'
 import {useLoad} from '../composables/useLoad'
+import {assigneeInitials} from '../domain/assignees'
 import {useDraft} from '../stores/draft'
 
 const store = useDraft()
@@ -55,7 +56,7 @@ function toggle(user: User) {
 			:key="user.id"
 			class="row"
 		>
-			<span class="avatar">{{ (user.name || user.username).charAt(0).toUpperCase() }}</span>
+			<span class="avatar">{{ assigneeInitials(user) }}</span>
 			<span class="row-title">{{ user.name || user.username }}</span>
 			<input
 				class="tick"

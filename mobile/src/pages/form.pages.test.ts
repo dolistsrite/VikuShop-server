@@ -131,6 +131,7 @@ describe('edit a subtask', () => {
 		expect(value(app, 'product')).toBe('Birnen')
 		await app.find('[data-field=assignees]').trigger('click')
 		await flushPromises()
+		expect(app.find('.avatar').text()).toBe('MA')
 		await app.find('input[value="7"]').setValue(true)
 		await router.push('/tasks/2')
 		await flushPromises()
