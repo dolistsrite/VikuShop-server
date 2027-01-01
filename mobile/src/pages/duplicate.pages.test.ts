@@ -78,11 +78,19 @@ async function walk(first: string, ...then: string[]) {
 	const opened = await open(first)
 	const visited = [first]
 	window.history.replaceState({back: null}, '')
+	// What was added to an entry's state is there again on the way back.
+	const states = new Map<string, object>()
+	opened.router.beforeEach((_to, from) => {
+		states.set(from.fullPath, window.history.state)
+	})
 	opened.router.afterEach((to, _from, failure) => {
 		if (failure) return
-		if (to.fullPath === visited.at(-2)) visited.pop()
-		else visited.push(to.fullPath)
-		window.history.replaceState({back: visited.at(-2) ?? null}, '')
+		// Back, by one page or more, or on to a new one.
+		const earlier = visited.lastIndexOf(to.fullPath)
+		if (earlier < 0) visited.push(to.fullPath)
+		else visited.length = earlier + 1
+		const kept = earlier < 0 ? {} : states.get(to.fullPath)
+		window.history.replaceState({...kept, back: visited.at(-2) ?? null}, '')
 	})
 	for (const next of then) {
 		await opened.router.push(next)
@@ -155,7 +163,7 @@ describe('the entry and the lists', () => {
 })
 
 describe('the duplicate', () => {
-	it('is the form of a new subtask filled from the original, without the due date', async () => {
+	it('is the form of a new subtask filled from the original, without any date', async () => {
 		const calls = server(routes())
 		const {app, router} = await walk('/tasks/2')
 		await duplicate(app)
@@ -163,7 +171,7 @@ describe('the duplicate', () => {
 		expect(app.find('h1').text()).toBe('Neue Unteraufgabe')
 		expect(app.find('.parent-line').text()).toContain('Kaffee')
 		expect(['product', 'count', 'amount', 'unit', 'price', 'start_date', 'due_date', 'end_date'].map((n) => value(app, n)))
-			.toEqual(['Bohnenkaffee', '1', '1', 'kilogram', '10,99', '2026-12-21', '', '2026-12-27'])
+			.toEqual(['Bohnenkaffee', '1', '1', 'kilogram', '10,99', '', '', ''])
 		expect(value(app, 'description')).toBe('nur ganze Bohnen')
 		expect(app.find('[data-field=labels]').text()).toContain('Kaufland')
 		// The original's, not the creator (#548).
@@ -173,8 +181,11 @@ describe('the duplicate', () => {
 		expect(writes(calls)).toEqual([])
 	})
 
-	it('can be saved only with a start of its own', async () => {
-		const calls = server(routes())
+	it.each([
+		['the original had one', {}],
+		['the original had none', {start_date: null, end_date: null}],
+	])('can be saved once a start is chosen, when %s', async (_, over) => {
+		const calls = server(routes(over))
 		const {app} = await walk('/tasks/2')
 		await duplicate(app)
 		await set(app, 'price', '9,99')
@@ -182,22 +193,15 @@ describe('the duplicate', () => {
 		expect(saveButton(app).disabled).toBe(true)
 		await save(app)
 		await set(app, 'start_date', '2027-01-04')
-		expect(saveButton(app).disabled).toBe(false)
-		await set(app, 'start_date', '2026-12-21')
-		expect(saveButton(app).disabled).toBe(true)
-		await set(app, 'start_date', '')
-		expect(saveButton(app).disabled).toBe(true)
-		expect(writes(calls)).toEqual([])
-	})
-
-	it('wants a start when the original had none', async () => {
-		server(routes({start_date: null, end_date: null}))
-		const {app} = await walk('/tasks/2')
-		await duplicate(app)
-		expect(saveButton(app).disabled).toBe(true)
-		await set(app, 'start_date', '2027-01-04')
 		expect(value(app, 'end_date')).toBe('2027-01-10')
 		expect(saveButton(app).disabled).toBe(false)
+		await set(app, 'start_date', '')
+		expect(value(app, 'end_date')).toBe('')
+		expect(saveButton(app).disabled).toBe(true)
+		// The original's own start is as good as any.
+		await set(app, 'start_date', '2026-12-21')
+		expect(saveButton(app).disabled).toBe(false)
+		expect(writes(calls)).toEqual([])
 	})
 
 	it('ends every new start on the following Sunday, a Sunday on the next one', async () => {
@@ -214,7 +218,7 @@ describe('the duplicate', () => {
 		expect(value(app, 'due_date')).toBe('')
 	})
 
-	it('creates a new open subtask of the same task and goes back to the original', async () => {
+	it('creates a new open subtask of the same task and goes back to the list the original was opened from', async () => {
 		const calls = server(routes())
 		const {app, router} = await walk('/projects/5', '/tasks/2')
 		await duplicate(app)
@@ -229,8 +233,27 @@ describe('the duplicate', () => {
 			['POST /tasks/20/assignees', {user_id: 8}],
 			['POST /tasks/1/relations', {other_task_id: 20, relation_kind: 'subtask'}],
 		])
-		expect(path(router)).toBe('/tasks/2')
-		expect(value(app, 'start_date')).toBe('2026-12-21')
+		expect(path(router)).toBe('/projects/5')
+	})
+
+	it('goes to the main task when the original was opened by its address', async () => {
+		server(routes())
+		const {app, router} = await walk('/tasks/2')
+		await duplicate(app)
+		await set(app, 'start_date', '2027-01-04')
+		await save(app)
+		expect(path(router)).toBe('/tasks/1')
+	})
+
+	it('still goes past the original after labels were looked at', async () => {
+		server({...routes(), 'GET /labels': page([kaufland])})
+		const {app, router} = await walk('/projects/5', '/tasks/2')
+		await duplicate(app)
+		await set(app, 'start_date', '2027-01-04')
+		await click(app, '[data-field=labels]')
+		await click(app, '[data-testid=back]')
+		await save(app)
+		expect(path(router)).toBe('/projects/5')
 	})
 
 	it('copies a formatted description as it is', async () => {
@@ -292,9 +315,9 @@ describe('the duplicate', () => {
 			await save(app)
 		} else {
 			await click(app, '[data-testid=back]')
+			expect(path(router)).toBe('/tasks/2')
+			await click(app, '[data-testid=back]')
 		}
-		expect(path(router)).toBe('/tasks/2')
-		await click(app, '[data-testid=back]')
 		expect(path(router)).toBe('/tasks/1')
 		expect(app.find('[role=alertdialog]').exists()).toBe(false)
 		expect(value(app, 'product')).toBe('Kaffee und Filter')
