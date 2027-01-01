@@ -21,6 +21,7 @@ import (
 	"fmt"
 	"os"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 
@@ -29,14 +30,11 @@ import (
 
 var rootCmd = &cobra.Command{
 	Use:   "vikunja",
-	Short: "Vikunja is the to-do app to organize your life.",
-	Long: `Vikunja (/vɪˈkuːnjə/)
+	Short: branding.Name() + " is the to-do app to organize your life.",
+	Long: branding.Name() + `
 The to-do app to organize your life.
 
-Also one of the two wild South American camelids which live in the high
-alpine areas of the Andes and a relative of the llama.
-
-Vikunja is a self-hosted To-Do list application with a web app and mobile apps for all platforms. It is licensed under the AGPL-3.0-or-later.
+` + branding.Name() + ` is a self-hosted To-Do list application with a web app and mobile apps for all platforms. It is licensed under the AGPL-3.0-or-later.
 
 Find out more at vikunja.io.`,
 	PreRun: webCmd.PreRun,

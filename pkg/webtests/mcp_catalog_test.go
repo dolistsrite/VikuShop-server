@@ -21,6 +21,7 @@ import (
 	"testing"
 	"time"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/license"
 	"code.vikunja.io/api/pkg/models"
@@ -78,7 +79,7 @@ func TestMCP_Catalog_BulkAndKanbanToolsAreListedDirectly(t *testing.T) {
 }
 func TestMCP_Catalog_FindActionDescriptionListsAuthorizedAreas(t *testing.T) {
 	desc := newMCPClient(t, mcpFullToken).toolDescription("find_action")
-	assert.Equal(t, "Discover additional Vikunja actions for: labels, sharing, tasks. Returns only actions your token authorizes; pass action or resource (an area or action-name prefix) for full input schemas. Call with no arguments to list all action names. Invoke them with do_action.", desc)
+	assert.Equal(t, "Discover additional "+branding.Name()+" actions for: labels, sharing, tasks. Returns only actions your token authorizes; pass action or resource (an area or action-name prefix) for full input schemas. Call with no arguments to list all action names. Invoke them with do_action.", desc)
 }
 func TestMCP_Catalog_FindActionReturnsSchemas(t *testing.T) {
 	c := newMCPClient(t, mcpFullToken)

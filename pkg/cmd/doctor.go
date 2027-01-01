@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"os"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/doctor"
 	"code.vikunja.io/api/pkg/log"
@@ -33,9 +34,9 @@ func init() {
 
 var doctorCmd = &cobra.Command{
 	Use:   "doctor",
-	Short: "Run diagnostic checks on your Vikunja installation",
+	Short: "Run diagnostic checks on your " + branding.Name() + " installation",
 	Long: `The doctor command runs a series of diagnostic checks to help troubleshoot
-issues with your Vikunja installation. It checks:
+issues with your ` + branding.Name() + ` installation. It checks:
 
 - System information (version, user, working directory)
 - Configuration (config file, public URL, JWT secret, CORS)

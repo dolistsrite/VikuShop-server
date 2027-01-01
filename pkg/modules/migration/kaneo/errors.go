@@ -19,6 +19,7 @@ package kaneo
 import (
 	"net/http"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/web"
 )
 
@@ -36,6 +37,6 @@ var (
 	ErrInvalidCredentials = clientError{14301, "Kaneo rejected the API key."}
 	ErrInvalidConfig      = clientError{14302, "Enter a Kaneo instance URL and API key."}
 	ErrNoKaneo            = clientError{14303, "The URL did not return a Kaneo workspace list."}
-	ErrHostNotAllowed     = clientError{14304, "The Kaneo instance resolves to a private or local address blocked by Vikunja's outgoing request settings."}
-	ErrUnreachable        = clientError{14305, "Vikunja could not reach the Kaneo instance."}
+	ErrHostNotAllowed     = clientError{14304, "The Kaneo instance resolves to a private or local address blocked by " + branding.Name() + "'s outgoing request settings."}
+	ErrUnreachable        = clientError{14305, branding.Name() + " could not reach the Kaneo instance."}
 )

@@ -21,6 +21,7 @@ import (
 	"os"
 	"strings"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 )
@@ -229,7 +230,7 @@ func checkParadeDB() []CheckResult {
 		return append(results, CheckResult{
 			Name:   "ParadeDB indexes",
 			Passed: false,
-			Error:  fmt.Sprintf("missing: %s (restart Vikunja to create them)", strings.Join(missing, ", ")),
+			Error:  fmt.Sprintf("missing: %s (restart "+branding.Name()+" to create them)", strings.Join(missing, ", ")),
 		})
 	}
 

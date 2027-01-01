@@ -20,6 +20,8 @@ import (
 	"bytes"
 	"testing"
 
+	"code.vikunja.io/api/branding"
+
 	"github.com/stretchr/testify/assert"
 )
 
@@ -36,7 +38,7 @@ func TestPrintGroup(t *testing.T) {
 		},
 	})
 
-	assert.Equal(t, `Vikunja Doctor
+	assert.Equal(t, branding.Name()+` Doctor
 ==============
 
 Files (s3)

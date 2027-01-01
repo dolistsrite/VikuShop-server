@@ -20,6 +20,7 @@ import (
 	"context"
 	_ "embed"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/models"
 
 	"github.com/google/jsonschema-go/jsonschema"
@@ -27,7 +28,9 @@ import (
 )
 
 //go:embed filter_syntax.md
-var filterSyntax string
+var filterSyntaxMarkdown string
+
+var filterSyntax = branding.ReplaceProductName(filterSyntaxMarkdown)
 
 const (
 	toolFilterSyntax = "filter_syntax"

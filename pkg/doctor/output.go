@@ -23,6 +23,8 @@ import (
 	"strings"
 	"unicode"
 
+	"code.vikunja.io/api/branding"
+
 	"github.com/fatih/color"
 )
 
@@ -34,7 +36,7 @@ var (
 
 // PrintHeader writes the report header to the given writer.
 func PrintHeader(w io.Writer) {
-	fmt.Fprintln(w, bold("Vikunja Doctor"))
+	fmt.Fprintln(w, bold(branding.Name()+" Doctor"))
 	fmt.Fprintln(w, "==============")
 	fmt.Fprintln(w)
 }

@@ -18,6 +18,8 @@ package cmd
 
 import (
 	"github.com/spf13/cobra"
+
+	"code.vikunja.io/api/branding"
 )
 
 func init() {
@@ -28,7 +30,7 @@ var repairCmd = &cobra.Command{
 	Use:   "repair",
 	Short: "Repair and fix data integrity issues",
 	Long: `The repair command provides subcommands to detect and fix various
-data integrity issues in your Vikunja installation.
+data integrity issues in your ` + branding.Name() + ` installation.
 
 Available repair operations:
   task-positions   - Fix duplicate task positions in project views

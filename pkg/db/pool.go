@@ -28,6 +28,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/log"
 
 	"github.com/prometheus/client_golang/prometheus"
@@ -142,7 +143,7 @@ func RegisterConnectionPoolMetrics(registry *prometheus.Registry) {
 			collectors.NewDBStatsCollector(pool.db, pool.name),
 			prometheus.NewGaugeFunc(prometheus.GaugeOpts{
 				Name:        "vikunja_db_oldest_transaction_seconds",
-				Help:        "Age of the oldest active Vikunja transaction in seconds.",
+				Help:        "Age of the oldest active " + branding.Name() + " transaction in seconds.",
 				ConstLabels: labels,
 			}, pool.monitor.oldestSeconds),
 			prometheus.NewCounterFunc(prometheus.CounterOpts{
