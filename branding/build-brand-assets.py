@@ -45,11 +45,11 @@ def glyph(transform, mask_id, color='#fff'):
 
 # All on a 1024 x 1024 canvas.
 LOGO = (f'<circle cx="512" cy="512" r="512" fill="{BLUE}"/>'
-        f'<g transform="{place(0.80, cy=530)}">{CAT}</g>')
-IOS = f'<rect width="1024" height="1024" fill="{BLUE}"/><g transform="{place(0.86, cy=530)}">{CAT}</g>'
+        f'<g transform="{place(1.12, cy=528)}">{CAT}</g>')
+IOS = f'<rect width="1024" height="1024" fill="{BLUE}"/><g transform="{place(1.28, cy=515)}">{CAT}</g>'
 # Everything inside the safe zone of maskable icons.
-MASKABLE = f'<rect width="1024" height="1024" fill="{BLUE}"/><g transform="{place(0.67)}">{CAT}</g>'
-MONOCHROME = glyph(place(0.72), 'mono')
+MASKABLE = f'<rect width="1024" height="1024" fill="{BLUE}"/><g transform="{place(0.93, cy=525)}">{CAT}</g>'
+MONOCHROME = glyph(place(1.01), 'mono')
 TRACKING = LOGO + '<circle cx="194.56" cy="829.44" r="194.56" fill="#FF4136"/>'
 
 RGB, RGBA = 2, 6
