@@ -45,7 +45,7 @@ func testMobileFiles() fstest.MapFS {
 		"dist/.gitkeep":      {},
 		"dist/index.html":    {Data: []byte(testMobileIndex)},
 		"dist/assets/x.js":   {Data: []byte(testMobileScript)},
-		"dist/manifest.json": {Data: []byte(`{"name":"VikuShop"}`)},
+		"dist/manifest.json": {Data: []byte(`{"name":"test"}`)},
 	}
 }
 

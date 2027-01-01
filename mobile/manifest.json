@@ -1,6 +1,4 @@
 {
-	"name": "VikuShop",
-	"short_name": "VikuShop",
 	"start_url": "/m/",
 	"scope": "/m/",
 	"display": "standalone",

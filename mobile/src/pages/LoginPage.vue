@@ -5,6 +5,7 @@ import {useRoute, useRouter} from 'vue-router'
 import {startOidc} from '../api/auth'
 import {getInfo} from '../api/info'
 import type {Info} from '../api/types'
+import {BRAND_NAME} from '../brand'
 import Notice from '../components/Notice.vue'
 import {errorText} from '../composables/errorText'
 import {useSession} from '../stores/session'
@@ -58,7 +59,7 @@ async function submit() {
 		data-page="login"
 	>
 		<h1 class="login-title">
-			VikuShop
+			{{ BRAND_NAME }}
 		</h1>
 		<form
 			v-if="passwordLogin"
