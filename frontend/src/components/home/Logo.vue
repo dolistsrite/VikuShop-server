@@ -6,7 +6,8 @@ import { useConfigStore } from '@/stores/config'
 import { useColorScheme } from '@/composables/useColorScheme'
 
 import LogoFull from '@/assets/logo-full.svg?component'
-import LogoFullPride from '@/assets/logo-full-pride.svg?component'
+// fork: no pride variant, the seasonal switch shows the normal logo
+import LogoFullPride from '@/assets/logo-full.svg?component'
 import {MILLISECONDS_A_HOUR} from '@/constants/date'
 import {BRAND_NAME} from '@/branding'
 
