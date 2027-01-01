@@ -1,5 +1,6 @@
 import type { PluralizationRule } from 'vue-i18n'
 import { createI18n } from 'vue-i18n'
+import { shallowRef } from 'vue'
 import langEN from './lang/en.json'
 
 import { brandMessages } from '@/branding'
@@ -102,6 +103,7 @@ export async function setLanguage(lang: SupportedLocale): Promise<SupportedLocal
 	if (!lang) {
 		throw new Error('language is empty')
 	}
+	lang = allowedLanguage(lang)
 
 	// do not change language to the current one
 	if (i18n.global.locale.value === lang) {
@@ -135,5 +137,33 @@ export function getBrowserLanguage(): SupportedLocale {
 		return langKey === browserLanguage || langKey.startsWith(browserLanguage + '-')
 	}) as SupportedLocale | undefined
 
-	return language || DEFAULT_LANGUAGE
+	return allowedLanguage(language || DEFAULT_LANGUAGE)
+}
+
+// Fork: service.languages limits the languages users can choose. Empty means all.
+const allowedLanguageCodes = shallowRef<readonly string[]>([])
+
+export function setAllowedLanguages(list: readonly string[]): void {
+	allowedLanguageCodes.value = list
+}
+
+export function allowedLocales(): SupportedLocale[] {
+	const locales = Object.keys(SUPPORTED_LOCALES) as SupportedLocale[]
+	const allowed = allowedLanguageCodes.value
+	if (allowed.length === 0) {
+		return locales
+	}
+	return locales.filter(locale => locale === DEFAULT_LANGUAGE || allowed.includes(locale))
+}
+
+export function allowedLanguage(lang: string): SupportedLocale {
+	return allowedLocales().find(locale => locale === lang) ?? DEFAULT_LANGUAGE
+}
+
+export async function applyAllowedLanguages(list: readonly string[]): Promise<void> {
+	setAllowedLanguages(list)
+	const current = i18n.global.locale.value as SupportedLocale
+	if (allowedLanguage(current) !== current) {
+		await setLanguage(current)
+	}
 }

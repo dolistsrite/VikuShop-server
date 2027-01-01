@@ -30,6 +30,7 @@ import (
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
+	"code.vikunja.io/api/pkg/i18n"
 	"code.vikunja.io/api/pkg/log"
 	"code.vikunja.io/api/pkg/modules/keyvalue"
 	"code.vikunja.io/api/pkg/notifications"
@@ -837,6 +838,9 @@ func UpdateUser(s *xorm.Session, user *User, forceOverride bool) (updatedUser *U
 	if err != nil {
 		return nil, &ErrInvalidTimezone{Name: user.Timezone, LoadError: err}
 	}
+
+	// Normalize instead of rejecting: clients send the stored language back on every save.
+	user.Language = i18n.EffectiveLanguage(user.Language)
 
 	updateCols, err := userUpdateColumns(s, user, theUser, forceOverride)
 	if err != nil {

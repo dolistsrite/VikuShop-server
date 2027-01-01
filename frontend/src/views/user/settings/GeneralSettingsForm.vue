@@ -330,7 +330,7 @@ import FormInput from '@/components/input/FormInput.vue'
 import FormSelect from '@/components/input/FormSelect.vue'
 import FormCheckbox from '@/components/input/FormCheckbox.vue'
 
-import {SUPPORTED_LOCALES} from '@/i18n'
+import {SUPPORTED_LOCALES, allowedLanguage, allowedLocales} from '@/i18n'
 import {useQuery} from '@tanstack/vue-query'
 import {timezonesQuery} from '@/client/queries/account'
 import {formatDisplayDateFormat} from '@/helpers/time/formatDate'
@@ -434,8 +434,8 @@ const defaultTaskRelationTypeOptions = computed(() =>
 )
 
 const languageOptions = computed(() =>
-	Object.entries(SUPPORTED_LOCALES)
-		.map(([code, title]) => ({value: code, label: title}))
+	allowedLocales()
+		.map(code => ({value: code, label: SUPPORTED_LOCALES[code]}))
 		.sort((a, b) => a.label.localeCompare(b.label)),
 )
 
@@ -444,6 +444,7 @@ const timeTrackingEnabled = computed(() => configStore.isProFeatureEnabled(PRO_F
 
 // eslint-disable-next-line vue/no-setup-props-reactivity-loss -- seeded once; parents key the form
 const seed = createUserSettingsDraft(props.initialSettings)
+seed.language = allowedLanguage(seed.language)
 const savedSettings = ref(seed)
 const settings = ref(createUserSettingsDraft(seed))
 

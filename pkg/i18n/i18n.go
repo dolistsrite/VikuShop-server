@@ -108,6 +108,8 @@ func Init() {
 			log.Fatalf("Failed to load translation file %s: %v", filePath, err)
 		}
 	}
+
+	warnUnknownLanguages()
 }
 
 // loadFile loads a translation file for the specified language from the embedded filesystem
@@ -169,6 +171,8 @@ func GetAvailableLanguages() []string {
 
 // T returns the translation for the specified key using dot notation in the specified language
 func T(lang, key string, params ...any) string {
+	lang = EffectiveLanguage(lang)
+
 	translator.mu.RLock()
 	defer translator.mu.RUnlock()
 
@@ -219,6 +223,8 @@ func HasLanguage(lang string) bool {
 // If the pluralization string is malformed (e.g. contains '|' but not the expected number of parts), the key is returned and a warning is logged.
 // This function does NOT perform any variable interpolation (e.g., replacing "{count}" with the actual number).
 func TP(lang, key string, count int64, params ...any) string {
+	lang = EffectiveLanguage(lang)
+
 	translator.mu.RLock()
 	defer translator.mu.RUnlock()
 
