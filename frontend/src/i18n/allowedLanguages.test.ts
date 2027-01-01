@@ -9,6 +9,7 @@ import {
 	i18n,
 	setAllowedLanguages,
 	setLanguage,
+	type SupportedLocale,
 } from '@/i18n'
 
 describe('allowed languages', () => {
@@ -31,6 +32,18 @@ describe('allowed languages', () => {
 	it('drops unknown codes', () => {
 		setAllowedLanguages(['de-DE', 'xx'])
 		expect(allowedLocales()).toEqual(['en', 'de-DE'])
+	})
+
+	it('treats an unknown code like upstream when there is no list', async () => {
+		vi.spyOn(navigator, 'language', 'get').mockReturnValue('de-DE')
+		vi.spyOn(console, 'error').mockImplementation(() => {})
+		setAllowedLanguages([])
+
+		await setLanguage('xx' as SupportedLocale)
+
+		// upstream: loading fails, the browser language is used instead
+		expect(i18n.global.locale.value).toBe('de-DE')
+		expect(allowedLanguage('xx')).toBe('xx')
 	})
 
 	it('falls back to en for a language which is not allowed', () => {

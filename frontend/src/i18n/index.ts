@@ -157,6 +157,10 @@ export function allowedLocales(): SupportedLocale[] {
 }
 
 export function allowedLanguage(lang: string): SupportedLocale {
+	// Without a list nothing is changed, unknown codes are handled as upstream does.
+	if (allowedLanguageCodes.value.length === 0) {
+		return lang as SupportedLocale
+	}
 	return allowedLocales().find(locale => locale === lang) ?? DEFAULT_LANGUAGE
 }
 
