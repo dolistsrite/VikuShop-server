@@ -218,6 +218,7 @@ const (
 
 	AvatarGravaterExpiration Key = `avatar.gravatarexpiration`
 	AvatarGravatarBaseURL    Key = `avatar.gravatarbaseurl`
+	AvatarInitialsTwoLetters Key = `avatar.initialstwoletters`
 
 	BackgroundsEnabled               Key = `backgrounds.enabled`
 	BackgroundsUploadEnabled         Key = `backgrounds.providers.upload.enabled`
@@ -543,6 +544,7 @@ func initDefaultConfig() {
 	// Avatar
 	AvatarGravaterExpiration.setDefault(3600)
 	AvatarGravatarBaseURL.setDefault("https://www.gravatar.com")
+	AvatarInitialsTwoLetters.setDefault(false)
 	// Project Backgrounds
 	BackgroundsEnabled.setDefault(true)
 	BackgroundsUploadEnabled.setDefault(true)

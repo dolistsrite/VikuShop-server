@@ -22,9 +22,11 @@ import (
 	"fmt"
 	"html"
 	"strconv"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/user"
 )
 
@@ -53,6 +55,42 @@ var avatarTextColors = []string{
 	"#9b2200",
 }
 
+// firstLetters returns the first n characters of s. A combining mark stays with
+// the character before it, so decomposed accents are not cut off.
+func firstLetters(s string, n int) string {
+	for i, r := range s {
+		if unicode.IsMark(r) {
+			continue
+		}
+		if n == 0 {
+			return s[:i]
+		}
+		n--
+	}
+	return s
+}
+
+// twoLetterInitials returns the first letters of the first and the last word of
+// the name, or the first two letters of a single word. The username is only used
+// without a name.
+func twoLetterInitials(name, username string) string {
+	words := strings.Fields(name)
+	if len(words) == 0 {
+		words = strings.Fields(username)
+	}
+
+	var letters string
+	switch len(words) {
+	case 0:
+		return ""
+	case 1:
+		letters = firstLetters(words[0], 2)
+	default:
+		letters = firstLetters(words[0], 1) + firstLetters(words[len(words)-1], 1)
+	}
+	return strings.ToUpper(letters)
+}
+
 // GetAvatar returns an initials avatar for a user as SVG
 func (p *Provider) GetAvatar(_ context.Context, u *user.User, size int64) (avatar []byte, mimeType string, err error) {
 	// Get the text to display
@@ -65,7 +103,18 @@ func (p *Provider) GetAvatar(_ context.Context, u *user.User, size int64) (avata
 	}
 
 	firstRune, _ := utf8.DecodeRuneInString(avatarText)
-	initial := html.EscapeString(string(unicode.ToUpper(firstRune)))
+	initial := string(unicode.ToUpper(firstRune))
+	fontSize := 50
+
+	if config.AvatarInitialsTwoLetters.GetBool() {
+		initial = twoLetterInitials(u.Name, u.Username)
+		if initial == "" {
+			return nil, "", fmt.Errorf("user has no name or username")
+		}
+		// Two wide letters like "MW" have to fit into the round crop
+		fontSize = 40
+	}
+	initial = html.EscapeString(initial)
 
 	// Select background and text colors based on user ID
 	colorIndex := int(u.ID) % len(avatarBgColors)
@@ -78,8 +127,8 @@ func (p *Provider) GetAvatar(_ context.Context, u *user.User, size int64) (avata
 	// Generate SVG
 	svg := fmt.Sprintf(`<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" width="%s" height="%s">
   <rect width="100" height="100" fill="%s"/>
-  <text x="50" y="50" font-family="sans-serif" font-size="50" fill="%s" text-anchor="middle" dominant-baseline="central">%s</text>
-</svg>`, sizeStr, sizeStr, bgColor, textColor, initial)
+  <text x="50" y="50" font-family="sans-serif" font-size="%d" fill="%s" text-anchor="middle" dominant-baseline="central">%s</text>
+</svg>`, sizeStr, sizeStr, bgColor, fontSize, textColor, initial)
 
 	return []byte(svg), "image/svg+xml", nil
 }

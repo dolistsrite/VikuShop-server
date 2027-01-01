@@ -40,6 +40,7 @@ func init() {
 		"AutoTLSRenewBefore":                         reflect.ValueOf(config.AutoTLSRenewBefore),
 		"AvatarGravatarBaseURL":                      reflect.ValueOf(config.AvatarGravatarBaseURL),
 		"AvatarGravaterExpiration":                   reflect.ValueOf(config.AvatarGravaterExpiration),
+		"AvatarInitialsTwoLetters":                   reflect.ValueOf(config.AvatarInitialsTwoLetters),
 		"BackgroundsEnabled":                         reflect.ValueOf(config.BackgroundsEnabled),
 		"BackgroundsUnsplashAccessToken":             reflect.ValueOf(config.BackgroundsUnsplashAccessToken),
 		"BackgroundsUnsplashApplicationID":           reflect.ValueOf(config.BackgroundsUnsplashApplicationID),
