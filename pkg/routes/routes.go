@@ -524,6 +524,8 @@ func registerAPIRoutesV2(e *echo.Echo, a *echo.Group, noAuthRateLimit, refreshRa
 	m := mcpmodule.New(api, corsOriginAllowed)
 	m.Register(a)
 	apiv2.RegisterMCPInfo(api, m.ConnectionInfo)
+	// After all registrations, so that every operation and schema is covered.
+	apiv2.BrandOpenAPI(api.OpenAPI())
 	return m
 }
 
