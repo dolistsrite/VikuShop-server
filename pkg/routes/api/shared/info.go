@@ -73,7 +73,7 @@ type VikunjaInfos struct {
 	// TaskDuplicateOptions reports that duplicating a task accepts options.
 	TaskDuplicateOptions bool `json:"task_duplicate_options" doc:"Whether duplicating a task accepts options like target_project_id."`
 
-	AllowedLanguages []string `json:"allowed_languages" doc:"Language codes users may choose from. Empty means all languages are allowed. Always contains en when restricted."`
+	AllowedLanguages []string `json:"allowed_languages" swaggerignore:"true" doc:"Language codes users may choose from. Empty means all languages are allowed. Always contains en when restricted."`
 }
 
 // AuthInfo describes the authentication methods enabled on this instance.
