@@ -25,6 +25,7 @@ import (
 	"strings"
 	"sync"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/log"
 )
 
@@ -145,7 +146,7 @@ func (t *Translator) flattenTranslations(langCode string, data map[string]interf
 
 		// If value is a string, add it to the flattened map
 		if strValue, ok := value.(string); ok {
-			t.translations[langCode][fullKey] = strValue
+			t.translations[langCode][fullKey] = branding.ReplaceProductName(strValue)
 		} else if mapValue, ok := value.(map[string]interface{}); ok {
 			// If value is another map, recurse with the updated prefix
 			t.flattenTranslations(langCode, mapValue, fullKey)

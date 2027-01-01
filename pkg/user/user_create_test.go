@@ -20,6 +20,7 @@ import (
 	"context"
 	"testing"
 
+	"code.vikunja.io/api/branding"
 	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/db"
 	"code.vikunja.io/api/pkg/events"
@@ -37,8 +38,8 @@ func TestCreateUserConfirmationDeferred(t *testing.T) {
 		skip, rollback bool
 	}{
 		{name: "skip", skip: true},
-		{name: "confirm", language: "en", welcome: "Welcome to Vikunja!"},
-		{name: "localized", language: "de-DE", welcome: "Willkommen bei Vikunja!"},
+		{name: "confirm", language: "en", welcome: "Welcome to " + branding.Name() + "!"},
+		{name: "localized", language: "de-DE", welcome: "Willkommen bei " + branding.Name() + "!"},
 		{name: "rollback", rollback: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
