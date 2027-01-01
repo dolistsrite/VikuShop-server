@@ -183,7 +183,7 @@ def main():
 
         for path, size, top, bottom, share in (
                 (f'{ASSETS}/no-auth-image.jpg', (900, 1184), BLUE, '#0D4FD1', 0.6),
-                (f'{ASSETS}/llama-nightscape.jpg', (1920, 1920), '#0E141C', '#1A2A44', 0.2)):
+                (f'{ASSETS}/llama-nightscape.jpg', (1920, 1920), '#0E141C', '#1A2A44', 0.358)):
             png = os.path.join(tmp, 'photo.png')
             render.png(cat_on_gradient(*size, top, bottom, share), size, size, RGB, png)
             subprocess.run(['magick', png, '-strip', '-quality', '90', f'JPEG:{target(path)}'], check=True)
