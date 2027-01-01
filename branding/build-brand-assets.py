@@ -96,7 +96,8 @@ def svg_files(defs, name):
     logo = f'<g transform="scale({256 / 1024})">{LOGO}</g>'
     logo_full = (f'<title>{name}</title><g transform="scale({256.8 / 1024})">{LOGO}</g>'
                  + name_text(name, 300, 180, 150, 560, 'currentColor'))
-    llama = glyph(place(round(0.95 * 145.4 / 660, 4), 72.7, 102.25), 'mask', '#fff')
+    # The cat as in LOGO, without the blue circle, 95 % of the width.
+    llama = f'<g transform="{place(round(0.95 * 145.4 / CAT_WIDTH, 4), 72.7, 102.25)}">{CAT}</g>'
     # A circle of radius 150 around (150, 156), with the cat as in LOGO.
     llama_cool = f'<g transform="translate(0 6) scale({300 / 1024})">{LOGO}</g>'
     # Safari's pinned tab takes the shape only, in black.

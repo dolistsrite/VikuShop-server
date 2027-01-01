@@ -46,4 +46,4 @@
         <path d="M694 690 L868 712"/>
       </g>
     </g>
-  </defs><g transform="translate(72.7 102.25) scale(0.2093) translate(-512 -490)"><mask id="llama-mask"><g fill="#fff"><use href="#llama-silhouette"/></g><g fill="#000"><use href="#llama-cutouts"/></g></mask><rect x="-1024" y="-1024" width="3072" height="3072" fill="#fff" mask="url(#llama-mask)"/></g></svg>
+  </defs><g transform="translate(72.7 102.25) scale(0.1908) translate(-512 -490)"><use href="#llama-cat"/></g></svg>
