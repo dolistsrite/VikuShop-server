@@ -20,6 +20,8 @@ export interface Draft {
 	original: Task | null
 	// #554: the subtask a new one is filled from.
 	source: Task | null
+	// #554: the menu offers a duplicate of this subtask.
+	duplicable: boolean
 	parent: Task | null
 	project: Project
 	offers: boolean
@@ -128,6 +130,13 @@ export const useDraft = defineStore('draft', () => {
 		const projectId = original?.project_id ?? parent?.project_id ?? from.project!
 		await projects.loadProjects()
 		const project = projects.projects!.find((p) => p.id === projectId) ?? await getProject(projectId)
+		// #554, as the app's offersSubtaskDuplicate: the subtask's list and its
+		// parent's can be written to. An archived one is not among those listed.
+		const writable = async (id: number) => {
+			const p = projects.projects!.find((p) => p.id === id) ?? await getProject(id).catch(() => null)
+			return !!p && p.max_permission !== 0 && !p.is_archived
+		}
+		const duplicable = !!original && !!parent && await writable(original.project_id) && await writable(parent.project_id)
 		// Part of what the form starts with: leaving it untouched asks nothing.
 		const assignees = original || source ? null : await creator()
 		if (turn !== loading) return
@@ -142,6 +151,7 @@ export const useDraft = defineStore('draft', () => {
 			key,
 			original,
 			source,
+			duplicable,
 			parent,
 			project,
 			offers,

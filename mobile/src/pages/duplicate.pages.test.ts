@@ -117,6 +117,43 @@ describe('the menu entry', () => {
 	})
 })
 
+// As subtask_duplication.dart of the app.
+describe('the entry and the lists', () => {
+	const other = (over: object) => ({...project(2), id: 6, ...over})
+	// The parent, or the subtask itself, lies in list 6. An archived list is
+	// left out of the listed ones and read on its own.
+	async function entry(moved: 1 | 2, listed: object[], single?: object) {
+		const all = routes()
+		tasks = linked(tasks.map((t) => ({...t, related_tasks: null, project_id: t.id === moved ? 6 : 5})), [[1, 2]])
+		server({
+			...all,
+			'GET /projects?expand=permissions': page([project(2), ...listed]),
+			...single ? {'GET /projects/6': single} : {},
+		})
+		const {app} = await open('/tasks/2')
+		const more = app.find('[aria-label="Mehr"]')
+		if (!more.exists()) return false
+		await more.trigger('click')
+		return app.find('[data-testid=duplicate]').exists()
+	}
+
+	it('is there when the parent\'s list can be written to', async () => {
+		expect(await entry(1, [other({})])).toBe(true)
+	})
+
+	it.each([
+		['read-only', [other({max_permission: 0})], undefined],
+		['archived', [], other({is_archived: true})],
+		['not readable', [], undefined],
+	])('is not there when the parent\'s list is %s', async (_, listed, single) => {
+		expect(await entry(1, listed, single)).toBe(false)
+	})
+
+	it('is not there when the subtask\'s own list is archived', async () => {
+		expect(await entry(2, [], other({is_archived: true}))).toBe(false)
+	})
+})
+
 describe('the duplicate', () => {
 	it('is the form of a new subtask filled from the original, without the due date', async () => {
 		const calls = server(routes())

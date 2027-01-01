@@ -93,6 +93,7 @@ async function save() {
 				v-if="draft?.original && !readonly"
 				:task="draft.original"
 				:subtask="!!draft.parent"
+				:duplicable="draft.duplicable"
 				@duplicate="duplicate"
 				@deleted="(ids, kept) => leaveDeleted(draft!.original!, ids, kept)"
 				@failed="failed = $event"

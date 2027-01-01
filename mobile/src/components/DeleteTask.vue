@@ -15,7 +15,7 @@ import {useProjects} from '../stores/projects'
 // What becomes of a subtask.
 type Fate = 'goes' | 'noRight' | 'shared' | 'unread'
 
-const props = defineProps<{task: Task, subtask: boolean}>()
+const props = defineProps<{task: Task, subtask: boolean, duplicable: boolean}>()
 const emit = defineEmits<{duplicate: [], deleted: [ids: number[], kept: string[]], failed: [text: string]}>()
 const projects = useProjects()
 
@@ -126,7 +126,7 @@ async function remove() {
 				@keydown.esc="menu = false"
 			>
 				<button
-					v-if="subtask"
+					v-if="duplicable"
 					class="menu-item plain"
 					type="button"
 					role="menuitem"
