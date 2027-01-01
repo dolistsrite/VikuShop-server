@@ -19,6 +19,9 @@ import tailwindcss from '@tailwindcss/vite'
 import vueDevTools from 'vite-plugin-vue-devtools'
 import brand from '../branding/brand.json' with {type: 'json'}
 
+// shortName is optional in brand.json
+const brandShortName = (brand as {name: string, shortName?: string}).shortName || brand.name
+
 const pathSrc = fileURLToPath(new URL('./src', import.meta.url)).replaceAll('\\', '/')
 
 // the @use rules have to be the first in the compiled stylesheets
@@ -113,8 +116,7 @@ function getBuildConfig(env: Record<string, string>) {
 		define: {
 			__WORKBOX_VERSION__: JSON.stringify(`v${workboxVersion}`),
 			__BRAND_NAME__: JSON.stringify(brand.name),
-			// shortName is optional in brand.json
-			__BRAND_SHORT_NAME__: JSON.stringify((brand as {name: string, shortName?: string}).shortName || brand.name),
+			__BRAND_SHORT_NAME__: JSON.stringify(brandShortName),
 		},
 		// https://vitest.dev/config/
 		test: {
@@ -147,6 +149,13 @@ function getBuildConfig(env: Record<string, string>) {
 		},
 		plugins: [
 			tailwindcss(),
+			{
+				name: 'vikushop-brand',
+				transformIndexHtml: {
+					order: 'pre',
+					handler: (html: string) => html.replaceAll('%BRAND_NAME%', brand.name),
+				},
+			},
 			vue(),
 			svgLoader({
 				// Since the svgs are already manually optimized via https://jakearchibald.github.io/svgomg/
@@ -178,8 +187,8 @@ function getBuildConfig(env: Record<string, string>) {
 				injectRegister: false,
 				useCredentials: true,
 				manifest: {
-					name: 'Vikunja',
-					short_name: 'Vikunja',
+					name: brand.name,
+					short_name: brandShortName,
 					theme_color: '#1973ff',
 					icons: [
 						{
