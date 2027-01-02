@@ -54,31 +54,30 @@ afterEach(() => {
 type App = Awaited<ReturnType<typeof open>>['app']
 const titles = (app: App) => app.findAll('.task-title').map((t) => t.text())
 
-const showDone = () => localStorage.setItem('mobile.list.5', '{"showDone":true}')
-
 describe('list page', () => {
 	it('shows the open entries with their subtasks and the offer in two lines', async () => {
 		server(routes())
 		const {app} = await open('/projects/5')
 		expect(app.find('h1').text()).toBe('Einkaufen')
 		expect(app.find('.list-head p').text()).toBe('3 offen')
-		expect(titles(app)).toEqual(['Äpfel', 'Äpfel Elstar', 'Butter', 'Später'])
+		expect(titles(app)).toEqual(['Äpfel', 'Äpfel Elstar', 'Äpfel alt', 'Butter', 'Später'])
 		expect(app.find('.task-offer').text()).toContain('1×\u00A01kg')
 		expect(app.find('.task-span').text()).toBe('01.01.26–03.01.99')
 		expect(app.find('[data-testid=toggle]').text()).toBe('1 von 2 Unteraufgaben offen')
 		expect(app.find('a[href="/tasks/new?project=5"]').text()).toBe('Neue Aufgabe')
 	})
 
-	it('shows "Erledigt (n)" only with the done ones switched on in the options', async () => {
+	it('leaves "Erledigt (n)" out with the done ones switched off in the options', async () => {
 		server(routes())
 		const {app, router} = await open('/projects/5')
-		expect(app.find('[data-testid=done-head]').exists()).toBe(false)
+		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (1)')
 		await app.find('[data-testid=options]').trigger('click')
 		await flushPromises()
-		await app.find('input[name=showDone]').setValue(true)
+		await app.find('input[name=showDone]').setValue(false)
 		await router.push('/projects/5')
 		await flushPromises()
-		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (1)')
+		expect(app.find('[data-testid=done-head]').exists()).toBe(false)
+		expect(titles(app)).not.toContain('Äpfel alt')
 	})
 
 	it('shows a due date behind the range, and only when one is set', async () => {
@@ -124,10 +123,9 @@ describe('list page', () => {
 	})
 
 	it('ticks a task with a patch and loads the list again', async () => {
-		showDone()
 		const calls = server(routes())
 		const {app} = await open('/projects/5')
-		await app.findAll('[data-testid=done]')[2]!.trigger('click')
+		await app.findAll('[data-testid=done]')[3]!.trigger('click')
 		await flushPromises()
 		expect(writes(calls)).toEqual([['PATCH /tasks/4', {done: true}]])
 		expect(titles(app)).not.toContain('Butter')
@@ -143,10 +141,9 @@ describe('list page', () => {
 	}
 
 	it('loads all done ones once, then only what changed last', async () => {
-		showDone()
 		const calls = server(routes())
 		const {app, router} = await open('/projects/5')
-		await app.findAll('[data-testid=done]')[2]!.trigger('click')
+		await app.findAll('[data-testid=done]')[3]!.trigger('click')
 		await flushPromises()
 		await again(router)
 		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (2)')
@@ -155,14 +152,12 @@ describe('list page', () => {
 
 	// Someone else opens one and ticks another: the number stays the same.
 	it('shows no task twice and misses none when others swap done ones', async () => {
-		showDone()
 		const calls = server(routes())
 		const {app, router} = await open('/projects/5')
 		await app.find('[data-testid=done-head]').trigger('click')
 		const now = '2099-01-01T00:00:00Z'
 		tasks = tasks.map((t) => t.id === 7 ? {...t, done: false, updated: now} : t.id === 4 ? {...t, done: true, updated: now} : t)
 		await again(router)
-		await app.find('[data-testid=done-head]').trigger('click')
 		expect(titles(app).filter((t) => t === 'Salz')).toHaveLength(1)
 		expect(app.find('.done-section').text()).toContain('Butter')
 		expect(app.find('.done-section').text()).not.toContain('Salz')
@@ -170,17 +165,15 @@ describe('list page', () => {
 	})
 
 	it('loads all done ones again when one is gone', async () => {
-		showDone()
 		const calls = server(routes())
 		const {app, router} = await open('/projects/5')
 		tasks = tasks.filter((t) => t.id !== 7)
 		await again(router)
-		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (0)')
+		expect(app.find('[data-testid=done-head]').exists()).toBe(false)
 		expect(full(calls)).toBe(2)
 	})
 
 	it('loads again when the tab is shown again', async () => {
-		showDone()
 		server(routes())
 		const {app} = await open('/projects/5')
 		tasks = tasks.map((t) => t.id === 7 ? {...t, title: 'Meersalz', updated: '2099-01-01T00:00:00Z'} : t)
@@ -192,7 +185,6 @@ describe('list page', () => {
 	})
 
 	it('keeps the done ones folded away; their circle opens them again', async () => {
-		showDone()
 		const calls = server(routes())
 		const {app} = await open('/projects/5')
 		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (1)')
@@ -203,7 +195,7 @@ describe('list page', () => {
 		await flushPromises()
 		expect(writes(calls)).toEqual([['PATCH /tasks/7', {done: false}]])
 		expect(titles(app)).toContain('Salz')
-		expect(app.find('[data-testid=done-head]').text()).toBe('Erledigt (0)')
+		expect(app.find('[data-testid=done-head]').exists()).toBe(false)
 	})
 
 	it('sorts and filters as set in the options, and keeps that', async () => {
@@ -220,7 +212,7 @@ describe('list page', () => {
 		await flushPromises()
 		await router.push('/projects/5')
 		await flushPromises()
-		expect(titles(app)).toEqual(['Butter', 'Äpfel', 'Äpfel Elstar'])
+		expect(titles(app)).toEqual(['Butter', 'Äpfel', 'Äpfel Elstar', 'Äpfel alt'])
 		expect(app.find('.list-head p').text()).toBe('2 offen')
 		expect(JSON.parse(localStorage.getItem('mobile.list.5')!))
 			.toMatchObject({hideNotStarted: true, favoritesFirst: true, sort: 'createdDesc'})
@@ -261,7 +253,6 @@ describe('list page', () => {
 	// Two done tasks changed elsewhere so that the total stays: one deleted, one
 	// ticked. And one restored from the bin, which keeps its old time.
 	it('drops a done task that was deleted elsewhere', async () => {
-		showDone()
 		server(routes())
 		const {app, router} = await open('/projects/5')
 		await app.find('[data-testid=done-head]').trigger('click')
@@ -270,13 +261,11 @@ describe('list page', () => {
 		await router.push('/account')
 		await router.push('/projects/5')
 		await flushPromises()
-		await app.find('[data-testid=done-head]').trigger('click')
 		expect(titles(app)).not.toContain('Salz')
 		expect(titles(app)).toContain('Butter')
 	})
 
 	it('drops a task whose page says it is gone', async () => {
-		showDone()
 		server({...routes(), 'GET /tasks/7': () => json(404, {code: 4002})})
 		const {router} = await open('/projects/5')
 		await router.push('/tasks/7')

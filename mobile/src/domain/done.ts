@@ -1,11 +1,11 @@
-// The done entries of a list: done tasks that are no subtask of the list, each
-// with its done subtasks. Done subtasks of open entries stay hidden.
+// The done entries of a list with the done ones shown, as the app's
+// buildProjectListModel: the done tasks that are no subtask of the list, each
+// with all its subtasks, open ones too.
 import type {Task} from '../api/types'
 import {type Article, buildArticles} from './tree'
 
 export const doneArticles = (tasks: Task[]): Article[] =>
-	buildArticles(tasks.filter((t) => t.done), {showDone: true}).filter(({task}) =>
-		!(task.related_tasks?.parenttask ?? []).some((p) => p.project_id === task.project_id))
+	buildArticles(tasks, {showDone: true}).filter(({task}) => task.done)
 
 // The loaded done tasks brought up to date without loading all again: "open" is
 // the freshly loaded open ones, "recent" the done ones changed last.
