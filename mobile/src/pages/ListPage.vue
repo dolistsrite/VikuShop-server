@@ -18,7 +18,7 @@ import {useTaskActions} from '../composables/useTaskActions'
 import {doneArticles, mergeDone} from '../domain/done'
 import {sortArticles} from '../domain/sort'
 import {startedOnly} from '../domain/smart'
-import {buildArticles, openArticleCount, openArticles, startedArticleCount} from '../domain/tree'
+import {type Article, buildArticles, openArticleCount, openArticles, startedArticleCount} from '../domain/tree'
 import {DONE_SECTION_ALWAYS, SEARCH} from '../features'
 import AppIcon from '../icons/AppIcon.vue'
 import {listDefaults, listKey, usePref} from '../stores/prefs'
@@ -70,11 +70,15 @@ useLiveReload(reload, (projectId) => projectId === id)
 const tasks = computed(() => store.lists[id])
 const all = computed(() => tasks.value ? [...tasks.value.open, ...tasks.value.done ?? []] : [])
 const articles = computed(() => {
-	let entries = buildArticles(all.value, {doneSubtasks: pref.showDone})
+	// With the done ones shown, the done entries keep their subtasks: those
+	// come under "Erledigt" only.
+	return shown(buildArticles(all.value, {showDone: pref.showDone}).filter((a) => !a.task.done))
+})
+const done = computed(() => shown(doneArticles(all.value)))
+function shown(entries: Article[]) {
 	if (pref.hideNotStarted) entries = startedOnly(entries, new Date())
 	return sortArticles(entries, pref.sort, pref.favoritesFirst)
-})
-const done = computed(() => sortArticles(doneArticles(all.value), pref.sort, pref.favoritesFirst))
+}
 const sub = computed(() => {
 	if (!tasks.value) return ''
 	const count = pref.hideNotStarted

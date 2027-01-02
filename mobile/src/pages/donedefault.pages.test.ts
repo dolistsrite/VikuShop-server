@@ -124,6 +124,39 @@ describe('the done ones of a list by default', () => {
 	})
 })
 
+describe('an open subtask of a done task', () => {
+	const tasks = (start_date: string | null = null) => linked([
+		at(1, {title: 'Eier'}),
+		at(2, {title: 'Milch', done: true}),
+		at(3, {title: 'Aldi', start_date}),
+	], [[2, 3]])
+
+	it('is listed once, under its task inside "Erledigt"', async () => {
+		server(routes(tasks()))
+		const {app, tap} = await list()
+		expect(titles(app)).toEqual(['Eier'])
+		expect(head(app).text()).toBe('Erledigt (1)')
+		await tap()
+		expect(titles(app)).toEqual(['Eier', 'Milch', 'Aldi'])
+		expect(app.find('.done-section').text()).toContain('Aldi')
+	})
+
+	it('stands on its own in the open list with the done ones switched off', async () => {
+		localStorage.setItem('mobile.list.5', '{"showDone":false,"doneDefaults":true}')
+		server(routes(tasks()))
+		const {app} = await list()
+		expect(titles(app)).toEqual(['Eier', 'Aldi'])
+		expect(head(app).exists()).toBe(false)
+	})
+
+	it('stays away there too before its start with "Erst ab Startdatum"', async () => {
+		localStorage.setItem('mobile.list.5', '{"hideNotStarted":true,"doneOpen":true}')
+		server(routes(tasks('2099-01-01T00:00:00Z')))
+		const {app} = await list()
+		expect(titles(app)).toEqual(['Eier', 'Milch'])
+	})
+})
+
 describe('a list saved under the old default', () => {
 	const old = '{"sort":"manual","favoritesFirst":true,"showDone":false,"hideNotStarted":true,"folded":[]}'
 
