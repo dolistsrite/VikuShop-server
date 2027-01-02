@@ -19,6 +19,7 @@ package initials
 import (
 	"testing"
 
+	"code.vikunja.io/api/pkg/config"
 	"code.vikunja.io/api/pkg/user"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -164,6 +165,75 @@ func TestGetAvatar(t *testing.T) {
 		_, _, err := provider.GetAvatar(t.Context(), testUser, 100)
 		require.Error(t, err)
 		assert.Contains(t, err.Error(), "no name or username")
+	})
+}
+
+func TestTwoLetterInitials(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		username string
+		expected string
+	}{
+		{"Uggh Arrgh", "x", "UA"},
+		{"Anna Maria Beispiel", "x", "AB"},
+		{"  anna  maria \t beispiel ", "x", "AB"},
+		{"Max", "x", "MA"},
+		{"X", "margrit", "X"},
+		{"", "margrit", "MA"},
+		{"   ", "margrit", "MA"},
+		{"", "x", "X"},
+		{"Émile Zola", "x", "ÉZ"},
+		{"émile", "x", "ÉM"},
+		// Decomposed: the accent stays with its letter.
+		{"E\u0301mile Zola", "x", "E\u0301Z"},
+		{"Ωmega", "x", "ΩM"},
+		{"", "", ""},
+		{"  ", "", ""},
+	} {
+		assert.Equal(t, tc.expected, twoLetterInitials(tc.name, tc.username), "name %q, username %q", tc.name, tc.username)
+	}
+}
+
+func TestGetAvatarTwoLettersSwitch(t *testing.T) {
+	provider := &Provider{}
+	testUser := &user.User{ID: 1, Name: "Uggh Arrgh", Username: "uggh"}
+
+	t.Run("off by default, unchanged output", func(t *testing.T) {
+		avatar, _, err := provider.GetAvatar(t.Context(), testUser, 40)
+		require.NoError(t, err)
+		assert.Equal(t, `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+  <rect width="100" height="100" fill="#e3f5f8"/>
+  <text x="50" y="50" font-family="sans-serif" font-size="50" fill="#00548c" text-anchor="middle" dominant-baseline="central">U</text>
+</svg>`, string(avatar))
+	})
+
+	t.Run("on renders two letters", func(t *testing.T) {
+		config.AvatarInitialsTwoLetters.Set(true)
+		t.Cleanup(func() { config.AvatarInitialsTwoLetters.Set(false) })
+
+		avatar, _, err := provider.GetAvatar(t.Context(), testUser, 40)
+		require.NoError(t, err)
+		assert.Equal(t, `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" width="40" height="40">
+  <rect width="100" height="100" fill="#e3f5f8"/>
+  <text x="50" y="50" font-family="sans-serif" font-size="40" fill="#00548c" text-anchor="middle" dominant-baseline="central">UA</text>
+</svg>`, string(avatar))
+	})
+
+	t.Run("on escapes both letters", func(t *testing.T) {
+		config.AvatarInitialsTwoLetters.Set(true)
+		t.Cleanup(func() { config.AvatarInitialsTwoLetters.Set(false) })
+
+		avatar, _, err := provider.GetAvatar(t.Context(), &user.User{ID: 3, Name: "<&"}, 40)
+		require.NoError(t, err)
+		assert.Contains(t, string(avatar), ">&lt;&amp;<")
+	})
+
+	t.Run("on errors without name or username", func(t *testing.T) {
+		config.AvatarInitialsTwoLetters.Set(true)
+		t.Cleanup(func() { config.AvatarInitialsTwoLetters.Set(false) })
+
+		_, _, err := provider.GetAvatar(t.Context(), &user.User{ID: 5, Name: "  "}, 40)
+		require.Error(t, err)
 	})
 }
 

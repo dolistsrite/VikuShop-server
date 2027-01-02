@@ -20,6 +20,28 @@ describe('assigneeInitials', () => {
 	})
 })
 
+// The same cases as the server's initials avatar (#560).
+describe('assigneeInitials, the cases shared with the server', () => {
+	it.each([
+		['Uggh Arrgh', 'x', 'UA'],
+		['Anna Maria Beispiel', 'x', 'AB'],
+		['  anna  maria \t beispiel ', 'x', 'AB'],
+		['Max', 'x', 'MA'],
+		['X', 'margrit', 'X'],
+		['', 'margrit', 'MA'],
+		['   ', 'margrit', 'MA'],
+		['', 'x', 'X'],
+		['Émile Zola', 'x', 'ÉZ'],
+		['émile', 'x', 'ÉM'],
+		// Decomposed: the accent stays with its letter.
+		['E\u0301mile Zola', 'x', 'E\u0301Z'],
+		['Ωmega', 'x', 'ΩM'],
+		['', '', ''],
+	])('%j (%j) gives %j', (name, username, expected) => {
+		expect(assigneeInitials(user(1, name, username))).toBe(expected)
+	})
+})
+
 describe('assigneeMarks', () => {
 	it('shows two people and how many more', () => {
 		const people = [user(1, 'Anna Beispiel'), user(2, 'Max'), user(3, 'Ute'), user(4, 'Jan')]

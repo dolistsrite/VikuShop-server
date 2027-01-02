@@ -746,6 +746,11 @@
                     "key": "gravatarbaseurl",
                     "default_value": "https://www.gravatar.com",
                     "comment": "If you use a Gravatar-compatible service other than gravatar.com, you may configure the base URL for the service here.\nFor instance, gravatarbaseurl: 'https://libravatar.org'. The default is https://www.gravatar.com."
+                },
+                {
+                    "key": "initialstwoletters",
+                    "default_value": "false",
+                    "comment": "Show two letters instead of one in initials avatars: the first letters of the first and last word of the display name, or the first two letters of a single word. The username is used if there is no display name."
                 }
             ]
         },

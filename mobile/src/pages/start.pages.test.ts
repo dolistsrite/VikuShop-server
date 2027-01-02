@@ -51,6 +51,7 @@ describe('start page', () => {
 		expect(app.text()).not.toContain('Neue Liste')
 		expect(app.find('header').text()).toContain('Anna Beispiel')
 		expect(app.find('header a').attributes('href')).toBe('/account')
+		expect(app.find('header .avatar').text()).toBe('AB')
 	})
 
 	it('leaves the favourites out without any, and keeps to a list\'s start filter', async () => {
@@ -59,6 +60,13 @@ describe('start page', () => {
 		const {app} = await open('/')
 		expect(app.findAll('.group-head').map((h) => h.text())).toEqual(['Alle Listen'])
 		expect(rows(app)).toContainEqual(['Drogerie', '1'])
+	})
+
+	it('marks who a task is for with two letters', async () => {
+		const people = [{id: 7, username: 'anna', name: 'Anna Beispiel'}, {id: 8, username: 'max'}]
+		server(routes([task(3, {title: 'Butter', project_id: 1, is_favorite: true, assignees: people})]))
+		const {app} = await open('/favorites')
+		expect(app.findAll('.avatar.small').map((a) => a.text())).toEqual(['AB', 'MA'])
 	})
 
 	it('says so when the server cannot be reached', async () => {

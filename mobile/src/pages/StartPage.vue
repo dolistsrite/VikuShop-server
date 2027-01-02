@@ -6,6 +6,7 @@ import {computed} from 'vue'
 import type {Project} from '../api/types'
 import Notice from '../components/Notice.vue'
 import {useLoad} from '../composables/useLoad'
+import {assigneeInitials} from '../domain/assignees'
 import {projectTree} from '../domain/projects'
 import {smartArticles, type SmartList} from '../domain/smart'
 import {openArticles, startedArticleCount} from '../domain/tree'
@@ -21,6 +22,7 @@ const {error, reload} = useLoad(() => Promise.all([store.load(), users.load()]))
 useLiveReload(reload)
 
 const name = computed(() => users.user?.name || users.user?.username || '')
+const initials = computed(() => users.user ? assigneeInitials(users.user) : '')
 const loaded = computed(() => !!store.projects && !!store.openTasks && !!users.user)
 const tree = computed(() => projectTree(store.projects ?? []))
 const hasFavorites = computed(() => (store.openTasks ?? []).some((t) => t.is_favorite))
@@ -56,7 +58,7 @@ const color = (project: Project) => project.hex_color ? `#${project.hex_color.re
 				class="account"
 				to="/account"
 			>
-				<span class="avatar">{{ name.charAt(0).toUpperCase() }}</span>
+				<span class="avatar">{{ initials }}</span>
 				<span class="account-label">{{ name }}</span>
 			</RouterLink>
 			<RouterLink
