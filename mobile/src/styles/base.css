@@ -431,11 +431,6 @@ button:disabled {
 	line-height: 24px;
 }
 
-.done .task-title {
-	color: var(--on-surface-variant);
-	text-decoration: line-through;
-}
-
 .task-offer {
 	color: var(--on-surface-variant);
 	font-size: 14px;
@@ -834,11 +829,6 @@ button.tile:focus-visible {
 	color: var(--on-primary);
 }
 
-.subtask-row.done .task-title {
-	color: var(--on-surface-variant);
-	text-decoration: line-through;
-}
-
 .subtask.add {
 	flex: none;
 	padding-inline-start: 44px;
@@ -970,7 +960,7 @@ label.row {
 	contain-intrinsic-size: auto 200px;
 }
 
-/* Search, as in the mocks: the text without a frame, done hits not struck. */
+/* Search, as in the mocks: the text without a frame. */
 .searchbar {
 	display: flex;
 	align-items: center;
@@ -1023,11 +1013,6 @@ label.row {
 	color: var(--on-surface-variant);
 	font-size: 12px;
 	line-height: 18px;
-}
-
-.search .done .task-title {
-	color: inherit;
-	text-decoration: none;
 }
 
 /* The app's EmptyState and ListNote. */
