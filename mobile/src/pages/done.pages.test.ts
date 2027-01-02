@@ -32,7 +32,6 @@ async function comes() {
 
 beforeEach(() => {
 	localStorage.clear()
-	localStorage.setItem('mobile.list.5', '{"showDone":true}')
 	watching = new Set()
 	vi.stubGlobal('IntersectionObserver', Observer)
 })

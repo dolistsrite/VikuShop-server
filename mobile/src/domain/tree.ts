@@ -18,6 +18,8 @@ export interface Article {
 export interface ArticleOptions {
 	// "Show done" of the list.
 	showDone?: boolean
+	// Without "Show done": done subtasks stay under their open entry.
+	doneSubtasks?: boolean
 }
 
 // How deep subtasks are expanded below an entry.
@@ -71,11 +73,12 @@ function buildTree(matching: Task[], byId: Map<number, Task>): Node[] {
 //
 // Without "Show done" (the app's default) the open tasks make the list: an open
 // subtask of a done entry shows at the top level, and a done subtask is not
-// listed under its open entry unless an open one hangs below it.
+// listed under its open entry unless an open one hangs below it, or
+// doneSubtasks asks for them.
 //
 // With "Show done" the done entries keep their subtasks; they are returned
 // behind the open ones (task.done).
-export function buildArticles(tasks: Task[], {showDone = false}: ArticleOptions = {}): Article[] {
+export function buildArticles(tasks: Task[], {showDone = false, doneSubtasks = false}: ArticleOptions = {}): Article[] {
 	const byId = new Map(tasks.map((t) => [t.id, t]))
 	const hasOpenBelow = (node: Node): boolean =>
 		node.children.some((child) => !child.task.done || hasOpenBelow(child))
@@ -91,7 +94,7 @@ export function buildArticles(tasks: Task[], {showDone = false}: ArticleOptions 
 		task,
 		depth,
 		children: children
-			.filter((child) => showDone || !child.task.done || hasOpenBelow(child))
+			.filter((child) => showDone || doneSubtasks || !child.task.done || hasOpenBelow(child))
 			.map(article),
 		...counts(task),
 	})
