@@ -1,7 +1,7 @@
 import {onUnmounted, ref} from 'vue'
 import {onBeforeRouteLeave, onBeforeRouteUpdate, type RouteLocationNormalized} from 'vue-router'
 
-const PICKERS = ['pick-labels', 'pick-people']
+const PICKERS = ['pick-labels', 'pick-people', 'pick-repeat']
 
 // Asks before changes are thrown away: on the way to another page, and on
 // closing or reloading the tab. `dirty` is asked for the page to go to, or for

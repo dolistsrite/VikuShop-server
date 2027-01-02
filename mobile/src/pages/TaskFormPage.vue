@@ -18,6 +18,7 @@ import {useLeaveDeleted} from '../composables/useLeaveDeleted'
 import {useLoad} from '../composables/useLoad'
 import {useUnsavedGuard} from '../composables/useUnsavedGuard'
 import {descriptionText} from '../domain/description'
+import {repeatText} from '../domain/repeat'
 import type {Task} from '../api/types'
 import AppIcon from '../icons/AppIcon.vue'
 import {useDraft} from '../stores/draft'
@@ -223,6 +224,17 @@ async function save() {
 						rows="2"
 					/>
 				</div>
+				<button
+					v-if="!draft.parent"
+					class="section-row repeat-row"
+					type="button"
+					data-field="repeat"
+					@click="router.push('/pick/repeat')"
+				>
+					<AppIcon name="repeat" />
+					{{ t.repeat }}
+					<span class="section-value">{{ repeatText(draft.form.repeatAfter, draft.form.repeatMode) }}</span>
+				</button>
 			</fieldset>
 			<SubtaskList
 				v-if="draft.original && !draft.parent"

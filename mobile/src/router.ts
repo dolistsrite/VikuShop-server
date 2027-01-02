@@ -8,6 +8,7 @@ import OidcCallbackPage from './pages/OidcCallbackPage.vue'
 import OptionsPage from './pages/OptionsPage.vue'
 import PickLabelsPage from './pages/PickLabelsPage.vue'
 import PickPeoplePage from './pages/PickPeoplePage.vue'
+import PickRepeatPage from './pages/PickRepeatPage.vue'
 import PickSortPage from './pages/PickSortPage.vue'
 import SearchPage from './pages/SearchPage.vue'
 import SmartListPage from './pages/SmartListPage.vue'
@@ -31,6 +32,7 @@ export const routes: RouteRecordRaw[] = [
 	{path: '/options', name: 'options', component: OptionsPage},
 	{path: '/pick/labels', name: 'pick-labels', component: PickLabelsPage},
 	{path: '/pick/people', name: 'pick-people', component: PickPeoplePage},
+	{path: '/pick/repeat', name: 'pick-repeat', component: PickRepeatPage},
 	{path: '/pick/sort', name: 'pick-sort', component: PickSortPage},
 	{path: '/account', name: 'account', component: AccountPage},
 	{path: '/:unknown(.*)*', redirect: '/'},
@@ -45,7 +47,7 @@ export function createAppRouter(history: RouterHistory) {
 	// A form left for good starts fresh the next time.
 	router.afterEach((to, _from, failure) => {
 		if (!failure) useKept().arrived()
-		if (!failure && !['task', 'new-task', 'pick-labels', 'pick-people'].includes(to.name as string)) useDraft().reset()
+		if (!failure && !['task', 'new-task', 'pick-labels', 'pick-people', 'pick-repeat'].includes(to.name as string)) useDraft().reset()
 	})
 	return router
 }
