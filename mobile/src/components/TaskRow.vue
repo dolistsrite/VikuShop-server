@@ -4,6 +4,7 @@ import {t} from '../i18n'
 import {computed} from 'vue'
 import type {Task} from '../api/types'
 import {assigneeInitials, type Mark} from '../domain/assignees'
+import {repeats} from '../domain/repeat'
 import {rowTitle} from '../domain/rowTitle'
 import {dueBadge, spanText} from '../domain/span'
 import AppIcon from '../icons/AppIcon.vue'
@@ -18,6 +19,7 @@ const emit = defineEmits<{done: [], favorite: []}>()
 const title = computed(() => rowTitle(props.task.title, (props.task.labels ?? []).map((l) => l.title)))
 const span = computed(() => spanText(props.task, new Date(), {subtask: props.depth > 0}))
 const due = computed(() => dueBadge(props.task, new Date()))
+const repeating = computed(() => repeats(props.task.repeat_after ?? 0, props.task.repeat_mode ?? 0))
 const people = computed(() => (props.task.assignees ?? []).map(assigneeInitials))
 </script>
 
@@ -55,7 +57,7 @@ const people = computed(() => (props.task.assignees ?? []).map(assigneeInitials)
 				class="task-offer"
 			><UnbrokenPrices :text="title.offer" /></span>
 			<span
-				v-if="list || span || due || marks?.length || task.labels?.length"
+				v-if="list || span || due || repeating || marks?.length || task.labels?.length"
 				class="task-meta"
 			>
 				<span
@@ -78,6 +80,17 @@ const people = computed(() => (props.task.assignees ?? []).map(assigneeInitials)
 						:size="14"
 					/>
 					{{ due.text }}
+				</span>
+				<span
+					v-if="repeating"
+					class="task-span task-repeat"
+					role="img"
+					:aria-label="t.repeat"
+				>
+					<AppIcon
+						name="repeat"
+						:size="14"
+					/>
 				</span>
 				<!-- As the app's search row (#502b): behind dates the list's name
 				starts a line of its own. -->

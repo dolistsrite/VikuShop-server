@@ -734,9 +734,45 @@ button.tile:focus-visible {
 	font-weight: 400;
 }
 
-.labels-row {
+.labels-row,
+.repeat-row {
 	margin-top: 9px;
 	border-block: 1px solid var(--outline-variant);
+}
+
+.section-value {
+	margin-inline-start: auto;
+	color: var(--on-surface);
+	text-align: end;
+}
+
+/* The repeat page's amount and units, under "Every". */
+.repeat-interval {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+	padding: 12px 16px 8px;
+}
+
+.repeat-interval .field {
+	width: 112px;
+	margin-inline-end: 4px;
+}
+
+.unit-chip {
+	min-height: 40px;
+	padding: 0 16px;
+	border: 1px solid var(--outline-variant);
+	border-radius: 8px;
+	font-size: 14px;
+	font-weight: 500;
+}
+
+.unit-chip[aria-pressed=true] {
+	border-color: var(--secondary-container);
+	background: var(--secondary-container);
+	color: var(--on-secondary-container);
 }
 
 .chips {

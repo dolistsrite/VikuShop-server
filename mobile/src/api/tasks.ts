@@ -3,7 +3,7 @@ import type {Task, TaskWrite} from './types'
 
 const ZERO_DATE = '0001-01-01T00:00:00Z'
 const writable: (keyof TaskWrite)[] = [
-	'title', 'description', 'done', 'is_favorite', 'priority', 'due_date', 'start_date', 'end_date',
+	'title', 'description', 'done', 'is_favorite', 'priority', 'due_date', 'start_date', 'end_date', 'repeat_after', 'repeat_mode',
 ]
 
 export function readDate(value: string | null | undefined): Date | null {

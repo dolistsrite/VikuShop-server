@@ -26,6 +26,9 @@ export interface Form {
 	due: string
 	end: string
 	priority: number
+	// As the server's repeat_after (seconds) and repeat_mode.
+	repeatAfter: number
+	repeatMode: number
 	labels: Label[]
 	assignees: User[]
 	description: string
@@ -104,6 +107,8 @@ export function formOf(task: Task | null, offers: boolean, prefill = ''): Form {
 		due: dayOf(readDate(task?.due_date)),
 		end: dayOf(readDate(task?.end_date)),
 		priority: task?.priority ?? 0,
+		repeatAfter: task?.repeat_after ?? 0,
+		repeatMode: task?.repeat_mode ?? 0,
 		labels: [...task?.labels ?? []],
 		assignees: [...task?.assignees ?? []],
 		description: plainDescription(description) ?? description,
@@ -140,6 +145,12 @@ export function changedFields(form: Form, base: Form, original: Task | null, off
 	if (form.due !== base.due) changed.due_date = dateOf(form.due, true)
 	if (form.end !== base.end) changed.end_date = dateOf(form.end, true)
 	if (form.priority !== base.priority) changed.priority = form.priority
+	// Main tasks only (#564): a subtask's repeat stays as it is. The two fields
+	// make one setting and are written together.
+	if (!subtask && (form.repeatAfter !== base.repeatAfter || form.repeatMode !== base.repeatMode)) {
+		changed.repeat_after = form.repeatAfter
+		changed.repeat_mode = form.repeatMode
+	}
 	if (form.description !== base.description) changed.description = descriptionHtml(form.description)
 	return changed
 }

@@ -11,6 +11,9 @@ export interface Task {
 	start_date: string | null
 	end_date?: string | null
 	priority?: number
+	// Seconds; 0 = after that amount, 1 = monthly, 2 = from when it is done.
+	repeat_after?: number
+	repeat_mode?: number
 	// 0 to 1.
 	percent_done?: number
 	created: string
@@ -32,6 +35,8 @@ export interface TaskWrite {
 	done: boolean
 	is_favorite: boolean
 	priority: number
+	repeat_after: number
+	repeat_mode: number
 	due_date: Date | null
 	start_date: Date | null
 	end_date: Date | null
